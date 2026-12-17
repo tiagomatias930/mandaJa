@@ -66,6 +66,7 @@ function databaseFailure(error) {
     return {
       status: 503,
       code: 'DATABASE_SCHEMA_MISSING',
+      reason: code,
       message: 'A estrutura da base MandaJa ainda não foi aplicada. Aplique as migrações Supabase e tente novamente.',
     };
   }
@@ -73,7 +74,16 @@ function databaseFailure(error) {
     return {
       status: 503,
       code: 'DATABASE_AUTH_FAILED',
+      reason: code,
       message: 'A Vercel não conseguiu autenticar na base de dados. Verifique a variável de ligação Supabase no ambiente Production.',
+    };
+  }
+  if (code === 'MODULE_NOT_FOUND' && String(error?.message || '').includes('postgres')) {
+    return {
+      status: 503,
+      code: 'DATABASE_DRIVER_MISSING',
+      reason: code,
+      message: 'O driver PostgreSQL não foi incluído neste deploy. Faça um novo deploy após instalar as dependências.',
     };
   }
   if (![
@@ -85,6 +95,7 @@ function databaseFailure(error) {
   return {
     status: 503,
     code: 'DATABASE_UNAVAILABLE',
+    reason: code || error?.name || 'UNKNOWN',
     message: 'A base de dados está temporariamente indisponível. Consulte os logs da função na Vercel.',
   };
 }
@@ -131,7 +142,7 @@ function createApp({ publicDir, adminDir }) {
           if (status === 500) {
             console.error('[api] falha na rota', req.method, pathname, error?.code || 'INTERNAL_ERROR', error?.message || error);
             const failure = store.databaseEnabled ? databaseFailure(error) : null;
-            if (failure) return { status: failure.status, body: { error: { code: failure.code, message: failure.message } } };
+            if (failure) return { status: failure.status, body: { error: { code: failure.code, message: failure.message, reason: failure.reason } } };
           }
           return { status, body: { error: {
             code: error instanceof HttpError ? error.code : 'INTERNAL_ERROR',
@@ -146,7 +157,7 @@ function createApp({ publicDir, adminDir }) {
       } catch (error) {
         console.error('[api] falha ao abrir/transaccionar PostgreSQL', error?.code || 'DATABASE_ERROR', error?.message || error);
         const failure = databaseFailure(error);
-        if (failure) return { status: failure.status, body: { error: { code: failure.code, message: failure.message } } };
+        if (failure) return { status: failure.status, body: { error: { code: failure.code, message: failure.message, reason: failure.reason } } };
         return { status: 500, body: { error: { code: 'INTERNAL_ERROR', message: 'Não foi possível concluir a operação. Consulte os logs da função na Vercel.' } } };
       }
     },
