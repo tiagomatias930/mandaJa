@@ -60,6 +60,35 @@ function serveFile(res, file, headers = {}) {
   fs.createReadStream(file).pipe(res);
 }
 
+function databaseFailure(error) {
+  const code = String(error?.code || '');
+  if (['42P01', '42703', '42883'].includes(code)) {
+    return {
+      status: 503,
+      code: 'DATABASE_SCHEMA_MISSING',
+      message: 'A estrutura da base MandaJa ainda não foi aplicada. Aplique as migrações Supabase e tente novamente.',
+    };
+  }
+  if (code.startsWith('28')) {
+    return {
+      status: 503,
+      code: 'DATABASE_AUTH_FAILED',
+      message: 'A Vercel não conseguiu autenticar na base de dados. Verifique a variável de ligação Supabase no ambiente Production.',
+    };
+  }
+  if (![
+    'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'ETIMEDOUT', 'EHOSTUNREACH',
+    'ERR_TLS_CERT_ALTNAME_INVALID', 'ERR_SSL_SSLV3_ALERT_HANDSHAKE_FAILURE',
+    'MODULE_NOT_FOUND',
+  ].includes(code) && !/^[0-9A-Z]{5}$/.test(code)) return null;
+  if (code === 'MODULE_NOT_FOUND' && !String(error?.message || '').includes('postgres')) return null;
+  return {
+    status: 503,
+    code: 'DATABASE_UNAVAILABLE',
+    message: 'A base de dados está temporariamente indisponível. Consulte os logs da função na Vercel.',
+  };
+}
+
 function createApp({ publicDir, adminDir }) {
   const routes = [];
 
@@ -82,7 +111,7 @@ function createApp({ publicDir, adminDir }) {
     async dispatch(req, requestUrl, body = {}, rawBody = '') {
       const url = requestUrl instanceof URL ? requestUrl : new URL(requestUrl, `http://${req.headers.host || 'localhost'}`);
       const pathname = decodeURIComponent(url.pathname);
-      return store.withRequest(async () => {
+      const operation = async () => {
         try {
           const matched = routes.find((route) => route.method === req.method && route.regex.test(pathname));
           if (!matched) throw new HttpError(404, 'Endpoint não encontrado.', 'NOT_FOUND');
@@ -99,13 +128,27 @@ function createApp({ publicDir, adminDir }) {
           };
         } catch (error) {
           const status = error instanceof HttpError ? error.status : 500;
-          if (status === 500) console.error('[erro]', error);
+          if (status === 500) {
+            console.error('[api] falha na rota', req.method, pathname, error?.code || 'INTERNAL_ERROR', error?.message || error);
+            const failure = store.databaseEnabled ? databaseFailure(error) : null;
+            if (failure) return { status: failure.status, body: { error: { code: failure.code, message: failure.message } } };
+          }
           return { status, body: { error: {
             code: error instanceof HttpError ? error.code : 'INTERNAL_ERROR',
             message: error.message || 'Erro interno.',
           } } };
         }
-      });
+      };
+
+      try {
+        // Health check must not initialize/seed the app database.
+        return pathname === '/api/health' ? await operation() : await store.withRequest(operation);
+      } catch (error) {
+        console.error('[api] falha ao abrir/transaccionar PostgreSQL', error?.code || 'DATABASE_ERROR', error?.message || error);
+        const failure = databaseFailure(error);
+        if (failure) return { status: failure.status, body: { error: { code: failure.code, message: failure.message } } };
+        return { status: 500, body: { error: { code: 'INTERNAL_ERROR', message: 'Não foi possível concluir a operação. Consulte os logs da função na Vercel.' } } };
+      }
     },
 
     listen(port) {

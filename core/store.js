@@ -179,6 +179,23 @@ async function withRequest(operation) {
   });
 }
 
+async function databaseHealth() {
+  if (!useDatabase) return { configured: false, connected: false, schemaReady: false };
+  const sql = createSqlClient();
+  const rows = await sql`select
+    to_regclass('public.app_meta') as app_meta,
+    to_regclass('public.app_settings') as app_settings,
+    to_regclass('public.app_users') as app_users,
+    to_regclass('public.deposits') as deposits,
+    to_regclass('public.goals') as goals,
+    to_regclass('public.withdrawals') as withdrawals,
+    to_regclass('public.notifications') as notifications,
+    to_regclass('public.push_subscriptions') as push_subscriptions,
+    to_regclass('public.notification_log') as notification_log`;
+  const schemaReady = Object.values(rows[0]).every(Boolean);
+  return { configured: true, connected: true, schemaReady };
+}
+
 async function importSnapshot(snapshot, { overwrite = false } = {}) {
   if (!useDatabase) throw new Error('Defina DATABASE_URL para importar dados para a Supabase.');
   const sql = createSqlClient();
@@ -245,6 +262,7 @@ module.exports = {
   get databaseEnabled() { return useDatabase; },
   save,
   withRequest,
+  databaseHealth,
   importSnapshot,
   reset() {
     if (useDatabase) throw new Error('Não é permitido repor a base remota através de store.reset().');

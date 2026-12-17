@@ -63,6 +63,17 @@ async function sendOtp(user) {
 }
 
 module.exports = function registerAuthRoutes(app) {
+  app.get('/api/health', async () => {
+    const status = await store.databaseHealth();
+    if (!status.configured) {
+      return { status: 503, body: { ok: false, database: 'not_configured' } };
+    }
+    if (!status.schemaReady) {
+      return { status: 503, body: { ok: false, database: 'connected', schema: 'missing_migrations' } };
+    }
+    return { body: { ok: true, database: 'connected', schema: 'ready' } };
+  });
+
   app.post('/api/auth/register', async ({ body }) => {
     const name = String(body.name || '').trim();
     const email = String(body.email || '').trim().toLowerCase();

@@ -64,6 +64,7 @@ Não configure `API_BASE_URL` quando quiser usar a API Next.js incluída. Essa v
 3. Configure variáveis separadas para Preview e Production. Não ligue Preview à base de dados de produção; use um projecto/branch Supabase próprio.
 4. Faça deploy primeiro em Preview e valide registo, login, leitura de saldo, metas, notificações e painel admin.
 5. Valide depósitos e levantamentos somente com mocks/sandbox. Não active operações financeiras reais até confirmar callbacks assinados e reconciliação na base.
+6. Abra `https://<dominio-vercel>/api/health`: a resposta deve indicar `database: connected` e `schema: ready`. `missing_migrations` significa que a ligação funciona, mas o passo 2 ainda não foi aplicado. `DATABASE_AUTH_FAILED` indica problema com a variável de ligação no ambiente Production.
 
 ## 6. Notificações agendadas
 
