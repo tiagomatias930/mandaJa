@@ -29,7 +29,10 @@ async function handle(request) {
     }
   }
 
-  const req = { headers: Object.fromEntries(request.headers.entries()) };
+  const req = {
+    method: request.method,
+    headers: Object.fromEntries(request.headers.entries()),
+  };
   const result = await api.dispatch(req, request.url, body, rawBody);
   return Response.json(result.body, {
     status: result.status,
