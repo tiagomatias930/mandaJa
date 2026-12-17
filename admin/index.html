@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-AO">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2f6bff">
+  <title>MandaJa — Painel Administrativo</title>
+  <link rel="icon" href="/icon-192.png" type="image/png">
+  <link rel="stylesheet" href="/admin/styles.css">
+</head>
+<body>
+
+<!-- ============ LOGIN ADMIN ============ -->
+<div id="admin-auth" class="login-wrap">
+  <div class="login-card">
+    <div class="brand">
+      <img class="brand-logo" src="/logo.png" alt="MandaJa">
+      <div><strong>MandaJa</strong><small>Painel administrativo</small></div>
+    </div>
+    <h1>Acesso restrito</h1>
+    <p>Entre com a conta de administrador para gerir a carteira.</p>
+    <form id="admin-login-form">
+      <label>Email<input type="email" name="email" placeholder="admin@mandaja.ao" required autocomplete="username"></label>
+      <label>Palavra-passe<input type="password" name="password" placeholder="••••••••" required autocomplete="current-password"></label>
+      <button class="btn primary wide" type="submit">Entrar no painel</button>
+    </form>
+    <div id="admin-auth-error" class="form-error" hidden></div>
+    <p class="hint">Predefinição: admin@mandaja.ao / admin123</p>
+  </div>
+</div>
+
+<!-- ============ PAINEL ============ -->
+<div id="admin-app" class="layout" hidden>
+  <aside class="sidebar">
+    <div class="brand side-brand">
+      <img class="brand-logo" src="/logo.png" alt="MandaJa">
+      <div><strong>MandaJa</strong><small>Administração</small></div>
+    </div>
+    <nav class="side-nav">
+      <button class="active" data-section="overview"><span class="nav-ic">◧</span> Visão geral</button>
+      <button data-section="users"><span class="nav-ic">☻</span> Utilizadores</button>
+      <button data-section="deposits"><span class="nav-ic">≡</span> Depósitos</button>
+      <button data-section="withdrawals"><span class="nav-ic">↗</span> Levantamentos</button>
+      <button data-section="settings"><span class="nav-ic">⚙</span> Definições</button>
+      <button data-section="notifications"><span class="nav-ic">✉</span> Notificações</button>
+    </nav>
+    <div class="side-foot">
+      <div class="admin-id"><span class="avatar" id="admin-avatar">A</span><div><strong id="admin-name">—</strong><small id="admin-email">—</small></div></div>
+      <button id="admin-logout" class="logout">Terminar sessão</button>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div><h1 id="page-title">Visão geral</h1><p id="page-sub">Acompanhe a actividade da carteira.</p></div>
+      <div class="top-right"><span id="today"></span><button id="reload-btn" class="icon-btn" title="Actualizar">↻</button></div>
+    </header>
+
+    <main class="content">
+      <!-- VISÃO GERAL -->
+      <section id="section-overview" class="section active">
+        <div id="kpis" class="kpi-grid"></div>
+        <div class="two-col">
+          <div class="panel">
+            <h2>Próximo levantamento</h2>
+            <div id="withdraw-info" class="withdraw-info"></div>
+          </div>
+          <div class="panel">
+            <h2>Actividade recente</h2>
+            <div id="recent-deposits" class="mini-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- UTILIZADORES -->
+      <section id="section-users" class="section">
+        <div class="panel table-panel">
+          <table><thead><tr><th>Utilizador</th><th>Contacto</th><th>Saldo</th><th>Depósitos</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="users-body"></tbody></table>
+        </div>
+      </section>
+
+      <!-- DEPÓSITOS -->
+      <section id="section-deposits" class="section">
+        <div class="panel table-panel">
+          <table><thead><tr><th>Referência</th><th>Utilizador</th><th>Valor</th><th>Estado</th><th>Data</th></tr></thead>
+          <tbody id="deposits-body"></tbody></table>
+        </div>
+      </section>
+
+      <section id="section-withdrawals" class="section">
+        <div class="panel table-panel"><table><thead><tr><th>Utilizador</th><th>Valor</th><th>Destino</th><th>Estado</th><th>Data</th><th>Decisão</th></tr></thead><tbody id="withdrawals-body"></tbody></table></div>
+        <p class="muted">Cada decisão exige uma justificação clara de pelo menos 10 caracteres.</p>
+      </section>
+
+      <!-- DEFINIÇÕES -->
+      <section id="section-settings" class="section">
+        <form id="settings-form" class="panel settings-form">
+          <label>Dia mensal do depósito
+            <select name="depositDayOfMonth" id="deposit-day" required></select>
+            <small>Dia do mês em que os utilizadores devem fazer o depósito. Este dia também agenda o lembrete mensal.</small>
+          </label>
+          <label>Dia de levantamento
+            <input type="date" name="withdrawalDate" required>
+            <small>Data em que os utilizadores poderão levantar a poupança acumulada.</small>
+          </label>
+          <p class="muted">Os levantamentos são pagos por transferência bancária via WiPay para um IBAN angolano.</p>
+          <label class="toggle-row">
+            <input type="checkbox" name="accessBlocked">
+            <span><strong>Bloquear acesso geral</strong><small>Suspende o acesso de todos os utilizadores normais. O painel administrativo continua disponível.</small></span>
+          </label>
+          <button class="btn primary" type="submit">Guardar definições</button>
+          <div id="settings-status" class="form-status" hidden></div>
+        </form>
+      </section>
+
+      <!-- NOTIFICAÇÕES -->
+      <section id="section-notifications" class="section">
+        <div id="notification-kpis" class="kpi-grid"></div>
+        <div class="two-col">
+          <form id="reminder-form" class="panel settings-form">
+            <h2>Notificações do depósito mensal</h2>
+            <label class="toggle-row"><input type="checkbox" name="enabled"><span><strong>Lembrete activo</strong><small>Envia automaticamente no dia mensal do depósito, à hora definida (hora de Luanda).</small></span></label>
+            <div class="form-two">
+              <label>Hora (Africa/Luanda)<input type="time" name="time"></label>
+            </div>
+            <label>Assunto do e-mail<input type="text" name="subject" maxlength="120"></label>
+            <label>Mensagem<textarea name="message" rows="5" maxlength="1000"></textarea><small>Use {name}, {balance}, {date} e {method} no texto.</small></label>
+            <button class="btn primary" type="submit">Guardar configuração</button>
+            <div id="reminder-status" class="form-status" hidden></div>
+          </form>
+          <div class="panel">
+            <h2>Envio manual</h2>
+            <p class="muted">Envie o lembrete agora a todos os utilizadores activos com e-mail. Útil para testar a integração com a Resend.</p>
+            <p id="provider-mode" class="muted"></p>
+            <button id="send-reminder-btn" class="btn primary">Enviar lembrete agora</button>
+            <div id="send-result" class="form-status" hidden></div>
+            <h2 class="log-title">Histórico de envios</h2>
+            <div id="reminder-log" class="mini-list"></div>
+          </div>
+          <form id="email-test-form" class="panel settings-form">
+            <h2>Testar envio de e-mail</h2>
+            <p class="muted">Envia uma mensagem de teste apenas para o endereço indicado.</p>
+            <label>Endereço de e-mail<input type="email" name="email" value="tiagomatias072@gmail.com" required></label>
+            <button class="btn secondary" type="submit">Enviar teste</button>
+            <div id="email-test-status" class="form-status" hidden></div>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script src="/admin/app.js" defer></script>
+</body>
+</html>

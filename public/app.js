@@ -1,0 +1,625 @@
+'use strict';
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const TOKEN_KEY = 'mandaja_token';
+
+const state = {
+  token: localStorage.getItem(TOKEN_KEY),
+  me: null,
+  deposits: [],
+  notifications: [],
+  goals: [],
+  withdrawals: [],
+  notificationBaselineLoaded: false,
+  soundEnabled: localStorage.getItem('mandaja_notification_sounds') !== 'false',
+  unread: 0,
+  screen: 'home',
+};
+
+const NOTIFICATION_SOUNDS = {
+  general: '/toqueGeral.mp3',
+  deposit: '/toqueManda-ja.wav',
+  withdrawal: '/toqueSaque.mp3',
+};
+const notificationAudio = new Map();
+const pendingNotificationSounds = [];
+let notificationAudioPrimed = false;
+
+function getNotificationAudio(src) {
+  if (!notificationAudio.has(src)) {
+    const audio = new Audio(src);
+    audio.preload = 'auto';
+    notificationAudio.set(src, audio);
+  }
+  return notificationAudio.get(src);
+}
+
+function playNotificationSound(notification) {
+  if (!state.soundEnabled) return;
+  const src = notification.type === 'deposit'
+    ? NOTIFICATION_SOUNDS.deposit
+    : notification.type === 'withdrawal'
+      ? NOTIFICATION_SOUNDS.withdrawal
+      : NOTIFICATION_SOUNDS.general;
+  const audio = getNotificationAudio(src);
+  audio.currentTime = 0;
+  audio.volume = 0.75;
+  audio.play().catch(() => pendingNotificationSounds.push(src));
+}
+
+function unlockNotificationSounds() {
+  if (!notificationAudioPrimed) {
+    notificationAudioPrimed = true;
+    const queuedSources = new Set(pendingNotificationSounds);
+    Object.values(NOTIFICATION_SOUNDS).forEach((src) => {
+      if (queuedSources.has(src)) return;
+      const audio = getNotificationAudio(src);
+      audio.muted = true;
+      const playing = audio.play();
+      if (playing?.then) playing.then(() => {
+        audio.pause();
+        audio.currentTime = 0;
+        audio.muted = false;
+      }).catch(() => { audio.muted = false; });
+    });
+  }
+  while (pendingNotificationSounds.length) {
+    const src = pendingNotificationSounds.shift();
+    const audio = getNotificationAudio(src);
+    audio.muted = false;
+    audio.currentTime = 0;
+    audio.volume = 0.75;
+    audio.play().catch(() => pendingNotificationSounds.unshift(src));
+  }
+}
+
+const money = (value) => new Intl.NumberFormat('pt-PT', {
+  minimumFractionDigits: 2, maximumFractionDigits: 2,
+}).format(Number(value || 0));
+
+const dateFmt = (value) => value
+  ? new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value))
+  : '—';
+
+function timeAgo(value) {
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
+  if (minutes < 1) return 'agora';
+  if (minutes < 60) return `há ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `há ${hours} h`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? 'ontem' : `há ${days} dias`;
+}
+
+function esc(text) {
+  return String(text ?? '').replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
+const STATUS = {
+  accepted: { label: 'Confirmado', cls: 'accepted' },
+  pending: { label: 'Pendente', cls: 'pending' },
+  rejected: { label: 'Recusado', cls: 'rejected' },
+};
+
+function loading(on) { $('#loading').hidden = !on; }
+
+function toast(message, type = '') {
+  const el = $('#toast');
+  el.textContent = message;
+  el.className = `toast ${type}`;
+  el.hidden = false;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.hidden = true; }, 4200);
+}
+
+async function api(path, options = {}) {
+  const headers = { Accept: 'application/json', ...(options.headers || {}) };
+  if (options.body) headers['Content-Type'] = 'application/json';
+  if (state.token) headers.Authorization = `Bearer ${state.token}`;
+
+  let response;
+  try {
+    response = await fetch(path, { ...options, headers, body: options.body ? JSON.stringify(options.body) : undefined });
+  } catch {
+    throw Object.assign(new Error('Sem ligação ao servidor.'), { status: 0 });
+  }
+
+  let data = {};
+  try { data = await response.json(); } catch { /* resposta vazia */ }
+
+  if (!response.ok) {
+    const error = Object.assign(new Error(data?.error?.message || 'Não foi possível concluir a operação.'), {
+      status: response.status,
+      code: data?.error?.code,
+    });
+    if (response.status === 401) {
+      state.token = null;
+      localStorage.removeItem(TOKEN_KEY);
+      showAuth();
+    }
+    throw error;
+  }
+  return data;
+}
+
+/* ---------------- Autenticação ---------------- */
+function showAuth(message) {
+  $('#app-screen').hidden = true;
+  $('#auth-screen').hidden = false;
+  if (message) showAuthError(message);
+}
+
+function showAuthError(message) {
+  const el = $('#auth-error');
+  el.textContent = message;
+  el.hidden = false;
+}
+
+async function submitAuth(form, kind) {
+  const data = Object.fromEntries(new FormData(form).entries());
+  const btn = $('button[type="submit"]', form);
+  btn.disabled = true;
+  $('#auth-error').hidden = true;
+  loading(true);
+  try {
+    const result = await api(`/api/auth/${kind}`, { method: 'POST', body: data });
+    state.token = result.token;
+    localStorage.setItem(TOKEN_KEY, result.token);
+    await loadMe();
+  } catch (error) {
+    showAuthError(error.message);
+  } finally {
+    btn.disabled = false;
+    loading(false);
+  }
+}
+
+/* ---------------- Dados e renderização ---------------- */
+async function loadMe() {
+  loading(true);
+  try {
+    const [me, deposits, notifications, goals, withdrawals] = await Promise.all([
+      api('/api/me'), api('/api/me/deposits'), api('/api/me/notifications'), api('/api/me/goals'), api('/api/me/withdrawals'),
+    ]);
+    const notificationStorageKey = `mandaja_notification_ids:${me.user.id}`;
+    const sameUser = state.me?.user?.id === me.user.id;
+    let previousIds = sameUser ? state.notifications.map((item) => item.id) : null;
+    if (!previousIds) {
+      try {
+        const savedIds = localStorage.getItem(notificationStorageKey);
+        previousIds = savedIds ? JSON.parse(savedIds) : null;
+      } catch { previousIds = null; }
+    }
+    const previousNotificationIds = new Set(Array.isArray(previousIds) ? previousIds : []);
+    const newNotifications = previousIds
+      ? notifications.items.filter((item) => !previousNotificationIds.has(item.id))
+      : [];
+    state.me = me;
+    state.deposits = deposits.deposits;
+    state.notifications = notifications.items;
+    state.notificationBaselineLoaded = true;
+    localStorage.setItem(notificationStorageKey, JSON.stringify(notifications.items.map((item) => item.id)));
+    state.unread = notifications.unread;
+    state.goals = goals.goals;
+    state.withdrawals = withdrawals.withdrawals;
+    newNotifications.forEach(playNotificationSound);
+    showApp();
+  } catch (error) {
+    if (error.status !== 401) showAuth(error.message);
+  } finally {
+    loading(false);
+  }
+}
+
+function showApp() {
+  if (!state.me) return;
+  const { user, balance, stats, withdrawal } = state.me;
+  $('#auth-screen').hidden = true;
+  $('#app-screen').hidden = false;
+
+  const hour = new Date().getHours();
+  $('#greeting-word').textContent = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
+  $('#top-name').textContent = user.name.split(' ')[0];
+  $('#top-role').textContent = user.role === 'admin' ? 'Administrador' : 'Poupança mensal';
+  $('#avatar').textContent = user.name.charAt(0).toUpperCase();
+  $('#profile-avatar').textContent = user.name.charAt(0).toUpperCase();
+  $('#profile-name').textContent = user.name;
+  $('#profile-email').textContent = user.email;
+  $('#profile-role').textContent = user.role === 'admin' ? 'Administrador' : 'Poupança mensal';
+  $('#profile-summary').textContent = `${user.email} · ${user.phone}`;
+  $('#profile-phone').textContent = user.phone;
+  $('#profile-since').textContent = dateFmt(user.createdAt);
+  $('#profile-date').textContent = dateFmt(withdrawal.date);
+  $('#profile-method').textContent = withdrawal.method;
+  $('#profile-days').textContent = withdrawal.label;
+  const withdrawalForm = $('#withdrawal-form');
+  const withdrawalPending = state.withdrawals.some((item) => ['pending', 'submitting', 'processing', 'failed'].includes(item.status));
+  const withdrawalOpen = Boolean(withdrawal.available) && !withdrawalPending;
+  $('#withdrawal-availability').textContent = withdrawalOpen
+    ? `Já pode levantar. Saldo disponível: ${money(withdrawal.balance)} AOA.`
+    : withdrawalPending
+      ? 'Já existe um levantamento em análise ou processamento.'
+      : `Levantamentos disponíveis a partir de ${dateFmt(withdrawal.date)}. Saldo actual: ${money(withdrawal.balance)} AOA.`;
+  if (!withdrawalForm.elements.amount.value && withdrawal.balance > 0) withdrawalForm.elements.amount.value = withdrawal.balance;
+  withdrawalForm.querySelectorAll('input, button').forEach((element) => { element.disabled = !withdrawalOpen; });
+  $('#profile-balance').textContent = `${money(balance)} AOA`;
+  $('#profile-total').textContent = `${money(balance)} AOA`;
+  $('#profile-deposits').textContent = String(stats.acceptedDeposits);
+  $('#pref-inapp').checked = state.me.preferences?.inApp !== false;
+  $('#pref-email').checked = state.me.preferences?.email !== false;
+  $('#pref-sounds').checked = state.soundEnabled;
+  $('#deposit-phone').textContent = user.phone;
+  $('#admin-link').hidden = user.role !== 'admin';
+
+  $('#balance-value').textContent = money(balance);
+  $('#deposit-count').textContent = `${stats.acceptedDeposits} depósito${stats.acceptedDeposits === 1 ? '' : 's'} confirmado${stats.acceptedDeposits === 1 ? '' : 's'}`;
+  const now = new Date();
+  $('#balance-date').textContent = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getFullYear()).slice(2)}`;
+
+  $('#countdown-title').textContent = withdrawal.label;
+  $('#countdown-detail').textContent = `${withdrawal.method} · ${dateFmt(withdrawal.date)}`;
+  const depositDay = state.me.depositSchedule?.dayOfMonth;
+  $('#deposit-schedule-day').textContent = depositDay ? `Dia ${depositDay} de cada mês` : 'A definir';
+
+  $('#statement-total').textContent = `${money(balance)} AOA`;
+  $('#statement-confirmed').textContent = String(stats.acceptedDeposits);
+
+  renderRecent();
+  renderDeposits();
+  renderNotifications();
+  renderGoals();
+  renderWithdrawals();
+  if (state.deepLinkScreen) {
+    go(state.deepLinkScreen);
+    state.deepLinkScreen = null;
+  }
+}
+
+function renderGoals() {
+  const list = $('#goals-list');
+  if (!list) return;
+  list.innerHTML = state.goals.length ? state.goals.map((g) => {
+    const pct = Math.min(100, Math.round(Number(g.savedAmount || 0) / Number(g.targetAmount) * 100));
+    const period = { daily: 'diário', weekly: 'semanal', monthly: 'mensal' }[g.period] || g.period;
+    return `<div class="list-item"><div class="list-main"><strong>${esc(g.name)}</strong><small>${money(g.savedAmount)} / ${money(g.targetAmount)} AOA · ${money(g.contributionAmount)} ${period}</small><div class="goal-progress"><span style="width:${pct}%"></span></div></div><strong>${pct}%</strong></div>`;
+  }).join('') : '<div class="empty">Ainda não criou metas.</div>';
+  const select = $('#deposit-goal');
+  if (select) select.innerHTML = '<option value="">Poupança geral</option>' + state.goals.filter((g) => g.status === 'active').map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
+}
+
+function renderWithdrawals() {
+  const list = $('#withdrawals-list');
+  if (!list) return;
+  const labels = { pending: 'A aguardar aprovação', submitting: 'A confirmar com a WiPay', processing: 'A aguardar o banco', paid: 'Pago', approved: 'Aprovado', rejected: 'Recusado', failed: 'Em verificação pela WiPay' };
+  list.innerHTML = state.withdrawals.length ? [...state.withdrawals].reverse().map((w) => `<div class="list-item"><div class="list-main"><strong>${money(w.amount)} AOA · ${labels[w.status] || w.status}</strong><small>${esc(dateFmt(w.statusDatetime || w.reviewedAt || w.createdAt))}${w.ibanMasked ? ` · ${esc(w.ibanMasked)}` : ''}${w.reason ? ` · ${esc(w.reason)}` : ''}</small></div></div>`).join('') : '<div class="empty">Ainda não pediu levantamentos.</div>';
+}
+
+function itemHtml(deposit) {
+  const status = STATUS[deposit.status] || STATUS.pending;
+  const date = deposit.statusDatetime || deposit.createdAt;
+  return `<div class="list-item">
+    <div class="list-icon"><svg class="ic"><use href="#i-deposit"/></svg></div>
+    <div class="list-main">
+      <strong>Depósito · ${esc(deposit.referenceId || '—')}</strong>
+      <small>${esc(dateFmt(date))} · <span class="badge ${status.cls}">${status.label}</span></small>
+    </div>
+    <div class="list-amount">${deposit.status === 'accepted' ? '+' : ''}${money(deposit.amount)}<small>AOA</small></div>
+  </div>`;
+}
+
+function withdrawalHistoryHtml(withdrawal) {
+  const labels = { pending: 'A aguardar aprovação', submitting: 'A confirmar com a WiPay', processing: 'A aguardar o banco', paid: 'Pago', approved: 'Aprovado', rejected: 'Recusado', failed: 'Em verificação pela WiPay' };
+  const date = withdrawal.statusDatetime || withdrawal.reviewedAt || withdrawal.createdAt;
+  const statusClass = withdrawal.status === 'paid' ? 'accepted' : ['rejected', 'failed'].includes(withdrawal.status) ? 'rejected' : 'pending';
+  return `<div class="list-item">
+    <div class="list-icon"><svg class="ic"><use href="#i-wallet"/></svg></div>
+    <div class="list-main"><strong>Levantamento · ${esc(withdrawal.cashoutReference || withdrawal.id)}</strong>
+      <small>${esc(dateFmt(date))} · <span class="badge ${statusClass}">${labels[withdrawal.status] || esc(withdrawal.status)}</span></small></div>
+    <div class="list-amount">−${money(withdrawal.amount)}<small>AOA</small></div>
+  </div>`;
+}
+
+function renderRecent() {
+  const list = [
+    ...(state.me?.recentDeposits || []).map((item) => ({ ...item, kind: 'deposit', sortAt: item.statusDatetime || item.createdAt })),
+    ...state.withdrawals.map((item) => ({ ...item, kind: 'withdrawal', sortAt: item.statusDatetime || item.reviewedAt || item.createdAt })),
+  ].sort((a, b) => new Date(b.sortAt) - new Date(a.sortAt)).slice(0, 5);
+  $('#recent-list').innerHTML = list.length
+    ? list.map((item) => item.kind === 'withdrawal' ? withdrawalHistoryHtml(item) : itemHtml(item)).join('')
+    : '<div class="empty">Ainda não fez nenhum depósito. Comece hoje a sua poupança!</div>';
+}
+
+function renderDeposits() {
+  const list = [
+    ...state.deposits.map((item) => ({ ...item, kind: 'deposit', sortAt: item.statusDatetime || item.createdAt })),
+    ...state.withdrawals.map((item) => ({ ...item, kind: 'withdrawal', sortAt: item.statusDatetime || item.reviewedAt || item.createdAt })),
+  ].sort((a, b) => new Date(b.sortAt) - new Date(a.sortAt));
+  $('#deposit-list').innerHTML = list.length
+    ? list.map((item) => item.kind === 'withdrawal' ? withdrawalHistoryHtml(item) : itemHtml(item)).join('')
+    : '<div class="empty">Nenhum depósito registado.</div>';
+}
+
+/* ---------------- Notificações ---------------- */
+function renderNotifications() {
+  const badge = $('#bell-badge');
+  badge.textContent = state.unread > 9 ? '9+' : String(state.unread);
+  badge.hidden = state.unread === 0;
+  $('#np-read-all').hidden = state.unread === 0;
+
+  const icons = { deposit: 'i-deposit', reminder: 'i-mail', alert: 'i-bell', withdrawal: 'i-wallet', system: 'i-calendar', info: 'i-bell' };
+  $('#np-list').innerHTML = state.notifications.length
+    ? state.notifications.map((n) => `<button type="button" class="np-item ${n.read ? '' : 'unread'}" data-notif="${esc(n.id)}">
+        <span class="np-ic ${esc(n.type)}"><svg class="ic"><use href="#${icons[n.type] || 'i-bell'}"/></svg></span>
+        <span class="np-body"><strong>${esc(n.title)}</strong><small>${esc(n.body)}</small><em>${esc(timeAgo(n.createdAt))}${n.read ? '' : ' · por ler'}</em></span>
+      </button>`).join('')
+    : '<div class="np-empty">Sem notificações por agora.</div>';
+}
+
+async function openNotification(id) {
+  const notification = state.notifications.find((n) => n.id === id);
+  try {
+    await api(`/api/me/notifications/${encodeURIComponent(id)}/read`, { method: 'POST' });
+    const item = state.notifications.find((n) => n.id === id);
+    if (item) item.read = true;
+    state.unread = Math.max(0, state.unread - 1);
+    renderNotifications();
+    $('#notification-panel').hidden = true;
+    if (notification?.type === 'withdrawal') go('withdrawals');
+    else if (notification && (notification.type === 'deposit' || notification.type === 'alert')) go('statement');
+  } catch (error) { toast(error.message, 'error'); }
+}
+
+/* ---------------- Modal de perfil ---------------- */
+function showModalError(message) {
+  const el = $('#modal-error');
+  el.textContent = message;
+  el.hidden = false;
+}
+
+function closeModal() { $('#modal').hidden = true; }
+
+function openModal(kind) {
+  const form = $('#modal-form');
+  $('#modal-error').hidden = true;
+
+  if (kind === 'profile') {
+    const user = state.me.user;
+    $('#modal-title').textContent = 'Editar conta';
+    form.innerHTML = `
+      <label>Nome completo<input type="text" name="name" value="${esc(user.name)}" minlength="2" maxlength="80" required></label>
+      <label>Email<input type="email" name="email" value="${esc(user.email)}" required></label>
+      <label>Telemóvel<input type="tel" name="phone" value="${esc(user.phone)}" inputmode="numeric" maxlength="9" required></label>
+      <div class="modal-actions"><button type="button" class="btn ghost" data-modal-close>Cancelar</button><button type="submit" class="btn primary">Guardar</button></div>`;
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      const data = Object.fromEntries(new FormData(form).entries());
+      try {
+        await api('/api/me/profile', { method: 'PUT', body: data });
+        closeModal();
+        await loadMe();
+        toast('Conta actualizada.', 'ok');
+      } catch (error) { showModalError(error.message); }
+    };
+  } else {
+    $('#modal-title').textContent = 'Alterar palavra-passe';
+    form.innerHTML = `
+      <label>Palavra-passe actual<input type="password" name="currentPassword" required autocomplete="current-password"></label>
+      <label>Nova palavra-passe<input type="password" name="newPassword" minlength="6" required autocomplete="new-password"></label>
+      <label>Confirmar nova palavra-passe<input type="password" name="confirmPassword" minlength="6" required autocomplete="new-password"></label>
+      <div class="modal-actions"><button type="button" class="btn ghost" data-modal-close>Cancelar</button><button type="submit" class="btn primary">Alterar</button></div>`;
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      const data = Object.fromEntries(new FormData(form).entries());
+      if (data.newPassword !== data.confirmPassword) return showModalError('As novas palavras-passe não coincidem.');
+      try {
+        await api('/api/me/password', { method: 'POST', body: {
+          currentPassword: data.currentPassword, newPassword: data.newPassword,
+        } });
+        closeModal();
+        toast('Palavra-passe alterada.', 'ok');
+      } catch (error) { showModalError(error.message); }
+    };
+  }
+  $('#modal').hidden = false;
+}
+
+/* ---------------- Navegação ---------------- */
+function go(screen) {
+  state.screen = screen;
+  $('#notification-panel').hidden = true;
+  $$('.screen').forEach((el) => el.classList.toggle('active', el.id === `screen-${screen}`));
+  $$('.bottom-nav button').forEach((btn) => btn.classList.toggle('active', btn.dataset.go === screen));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ---------------- Depósito ---------------- */
+async function doDeposit() {
+  const input = $('#amount-input');
+  const amount = Number(input.value);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    toast('Introduza um valor válido para o depósito.', 'error');
+    input.focus();
+    return;
+  }
+  const btn = $('#deposit-btn');
+  btn.disabled = true;
+  loading(true);
+  try {
+    const result = await api('/api/deposits', { method: 'POST', body: { amount, goalId: $('#deposit-goal')?.value || undefined } });
+    toast(result.mock
+      ? 'Checkout de demonstração aberto. Confirme o pagamento para actualizar o saldo.'
+      : 'A abrir o pagamento seguro da WiPay…', 'ok');
+    input.value = '';
+    $$('.amount-chips button').forEach((b) => b.classList.remove('active'));
+    if (result.mock) {
+      window.open(result.checkoutUrl, '_blank', 'noopener');
+      // Quando o utilizador regressar, actualizamos os dados.
+      setTimeout(loadMe, 1200);
+    } else {
+      window.location.href = result.checkoutUrl;
+    }
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    btn.disabled = false;
+    loading(false);
+  }
+}
+
+/* ---------------- Eventos ---------------- */
+function bind() {
+  $$('.tab').forEach((tab) => tab.addEventListener('click', () => {
+    $$('.tab').forEach((t) => t.classList.toggle('active', t === tab));
+    $('#login-form').hidden = tab.dataset.tab !== 'login';
+    $('#register-form').hidden = tab.dataset.tab !== 'register';
+    $('#auth-error').hidden = true;
+    $('#auth-hint').textContent = tab.dataset.tab === 'login'
+      ? 'Demonstração: tiagomatias072@gmail.com / senha123'
+      : 'O seu número deve ter 9 dígitos e começar por 9.';
+  }));
+
+  $('#login-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(e.target, 'login'); });
+  $('#register-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(e.target, 'register'); });
+  $$('[data-go]').forEach((el) => el.addEventListener('click', () => go(el.dataset.go)));
+  $$('.amount-chips button').forEach((btn) => btn.addEventListener('click', () => {
+    $('#amount-input').value = btn.dataset.amount;
+    $$('.amount-chips button').forEach((b) => b.classList.toggle('active', b === btn));
+  }));
+  $('#deposit-btn').addEventListener('click', doDeposit);
+  $('#goal-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const body = Object.fromEntries(new FormData(event.currentTarget).entries());
+    body.targetAmount = Number(body.targetAmount); body.contributionAmount = Number(body.contributionAmount);
+    try { await api('/api/me/goals', { method: 'POST', body }); event.currentTarget.reset(); await loadMe(); toast('Meta criada.', 'ok'); }
+    catch (error) { toast(error.message, 'error'); }
+  });
+  $('#withdrawal-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const body = Object.fromEntries(new FormData(event.currentTarget).entries()); body.amount = Number(body.amount);
+    try { await api('/api/me/withdrawals', { method: 'POST', body }); event.currentTarget.reset(); await loadMe(); toast('Pedido enviado para aprovação.', 'ok'); }
+    catch (error) { toast(error.message, 'error'); }
+  });
+  $('#enable-push')?.addEventListener('click', async () => {
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('Este navegador não suporta notificações push.');
+      const keyResponse = await api('/api/push/public-key');
+      if (!keyResponse.publicKey) throw new Error('Notificações push ainda não estão configuradas no servidor.');
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') throw new Error('Permita as notificações nas definições do navegador.');
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlBytes(keyResponse.publicKey) });
+      await api('/api/me/push-subscriptions', { method: 'POST', body: { subscription: subscription.toJSON() } });
+      toast('Notificações push activadas.', 'ok');
+    } catch (error) { toast(error.message, 'error'); }
+  });
+  $('#refresh-btn').addEventListener('click', () => { loadMe().then(() => toast('Dados actualizados.', 'ok')); });
+  $('#bell-btn').addEventListener('click', (event) => {
+    event.stopPropagation();
+    const panel = $('#notification-panel');
+    panel.hidden = !panel.hidden;
+  });
+  document.addEventListener('click', (event) => {
+    const panel = $('#notification-panel');
+    if (!panel.hidden && !panel.contains(event.target) && !$('#bell-btn').contains(event.target)) {
+      panel.hidden = true;
+    }
+  });
+  $('#np-list').addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-notif]');
+    if (btn) openNotification(btn.dataset.notif);
+  });
+  $('#np-read-all').addEventListener('click', async () => {
+    try {
+      await api('/api/me/notifications/read-all', { method: 'POST' });
+      state.notifications.forEach((n) => { n.read = true; });
+      state.unread = 0;
+      renderNotifications();
+      toast('Notificações marcadas como lidas.', 'ok');
+    } catch (error) { toast(error.message, 'error'); }
+  });
+
+  $('[data-edit="profile"]').addEventListener('click', () => openModal('profile'));
+  $('#change-password-btn').addEventListener('click', () => openModal('password'));
+  $('#modal-close').addEventListener('click', closeModal);
+  $('#modal').addEventListener('click', (event) => { if (event.target.id === 'modal') closeModal(); });
+  $('#modal-form').addEventListener('click', (event) => {
+    if (event.target.hasAttribute('data-modal-close')) closeModal();
+  });
+
+  ['pref-inapp', 'pref-email'].forEach((id) => {
+    $(`#${id}`).addEventListener('change', async (event) => {
+      const body = id === 'pref-inapp' ? { inApp: event.target.checked } : { email: event.target.checked };
+      try {
+        await api('/api/me/preferences', { method: 'PUT', body });
+        toast('Preferência guardada.', 'ok');
+      } catch (error) {
+        event.target.checked = !event.target.checked;
+        toast(error.message, 'error');
+      }
+    });
+  });
+
+  $('#pref-sounds')?.addEventListener('change', (event) => {
+    state.soundEnabled = event.target.checked;
+    localStorage.setItem('mandaja_notification_sounds', String(state.soundEnabled));
+    if (state.soundEnabled) unlockNotificationSounds();
+    toast(state.soundEnabled ? 'Sons de notificação activados.' : 'Sons de notificação desactivados.', 'ok');
+  });
+
+  document.addEventListener('pointerdown', unlockNotificationSounds, { passive: true });
+  navigator.serviceWorker?.addEventListener('message', (event) => {
+    if (event.data?.type === 'MANDAJA_PUSH_NOTIFICATION' && state.token && state.me) loadMe();
+  });
+
+  $('#admin-link').addEventListener('click', () => { window.location.href = '/admin/'; });
+  $('#logout-btn').addEventListener('click', () => {
+    state.token = null;
+    state.me = null;
+    localStorage.removeItem(TOKEN_KEY);
+    showAuth();
+  });
+
+  // Actualiza quando o utilizador volta do checkout (nova aba / app).
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state.token && state.me) loadMe();
+  });
+  window.addEventListener('focus', () => {
+    if (state.token && state.me) loadMe();
+  });
+  window.setInterval(() => {
+    if (!document.hidden && state.token && state.me) loadMe();
+  }, 30_000);
+}
+
+function base64UrlBytes(value) {
+  const padded = value + '='.repeat((4 - value.length % 4) % 4);
+  const raw = atob(padded.replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+}
+
+/* ---------------- Arranque ---------------- */
+bind();
+
+const params = new URLSearchParams(location.search);
+const screenParam = params.get('screen');
+if (['home', 'deposit', 'statement', 'profile', 'goals', 'withdrawals'].includes(screenParam)) {
+  state.deepLinkScreen = screenParam;
+}
+if (params.get('deposit') === 'success') {
+  toast('Pagamento confirmado! O saldo está a ser actualizado.', 'ok');
+  history.replaceState({}, '', '/');
+} else if (params.get('deposit') === 'failure') {
+  toast('O pagamento não foi concluído.', 'error');
+  history.replaceState({}, '', '/');
+}
+
+if (state.token) loadMe(); else showAuth();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}

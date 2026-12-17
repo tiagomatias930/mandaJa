@@ -1,0 +1,24 @@
+{
+  "name": "mandaja-carteira-digital",
+  "version": "1.0.0",
+  "description": "PWA de carteira digital para poupanca mensal, com pagamentos WiPay (AOA) e painel administrativo web",
+  "main": "next-server.js",
+  "scripts": {
+    "start": "node next-server.js",
+    "dev": "node next-server.js --dev",
+    "build": "next build",
+    "icons": "node scripts/generate-icons.js",
+    "reset": "node scripts/reset.js",
+    "test": "node scripts/smoke-test.js && node scripts/notification-test.js"
+  },
+  "dependencies": {
+    "next": "^16.5.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "web-push": "^3.6.7"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.9"
+  }
+}

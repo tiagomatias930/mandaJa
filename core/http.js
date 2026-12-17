@@ -1,0 +1,183 @@
+'use strict';
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { URL } = require('node:url');
+const { HttpError } = require('./auth');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+};
+
+const MAX_BODY = 2 * 1024 * 1024;
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > MAX_BODY) {
+        reject(new HttpError(413, 'Pedido demasiado grande.', 'PAYLOAD_TOO_LARGE'));
+        req.destroy();
+      }
+    });
+    req.on('end', () => resolve(raw));
+    req.on('error', reject);
+  });
+}
+
+function sendJson(res, status, body) {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(payload),
+    'Cache-Control': 'no-store',
+  });
+  res.end(payload);
+}
+
+function serveFile(res, file, headers = {}) {
+  const ext = path.extname(file).toLowerCase();
+  res.writeHead(200, {
+    'Content-Type': MIME[ext] || 'application/octet-stream',
+    'Cache-Control': ext === '.html' || ext === '.webmanifest' ? 'no-cache' : 'public, max-age=3600',
+    ...headers,
+  });
+  fs.createReadStream(file).pipe(res);
+}
+
+function createApp({ publicDir, adminDir }) {
+  const routes = [];
+
+  function register(method, pattern, handler, options = {}) {
+    const keys = [];
+    const source = pattern.replace(/:[A-Za-z_][A-Za-z0-9_]*/g, (match) => {
+      keys.push(match.slice(1));
+      return '([^/]+)';
+    });
+    routes.push({ method, regex: new RegExp(`^${source}$`), keys, handler, options });
+  }
+
+  const app = {
+    get: (p, h, o) => register('GET', p, h, o),
+    post: (p, h, o) => register('POST', p, h, o),
+    put: (p, h, o) => register('PUT', p, h, o),
+    patch: (p, h, o) => register('PATCH', p, h, o),
+    delete: (p, h, o) => register('DELETE', p, h, o),
+
+    listen(port) {
+      const server = http.createServer(async (req, res) => {
+        const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+        const pathname = decodeURIComponent(url.pathname);
+
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+        res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204);
+          res.end();
+          return;
+        }
+
+        try {
+          let rawBody = '';
+          let body = {};
+          if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+            rawBody = await readBody(req);
+            if (rawBody && (req.headers['content-type'] || '').includes('json')) {
+              try { body = JSON.parse(rawBody); } catch { throw new HttpError(400, 'JSON inválido.', 'BAD_JSON'); }
+            }
+          }
+
+          const matched = routes.find((r) => r.method === req.method && r.regex.test(pathname));
+          if (matched) {
+            const captures = pathname.match(matched.regex).slice(1);
+            const params = {};
+            matched.keys.forEach((key, i) => { params[key] = decodeURIComponent(captures[i]); });
+            const query = Object.fromEntries(url.searchParams.entries());
+            const ctx = { req, res, params, query, body, rawBody, user: null };
+            const result = await matched.handler(ctx);
+            if (!res.headersSent) {
+              const status = (result && result.status) || 200;
+              const payload = result && Object.prototype.hasOwnProperty.call(result, 'body')
+                ? result.body : (result === undefined ? { ok: true } : result);
+              sendJson(res, status, payload);
+            }
+            return;
+          }
+
+          if (req.method === 'GET') {
+            serveStatic(req, res, pathname, { publicDir, adminDir });
+            return;
+          }
+
+          throw new HttpError(404, 'Endpoint não encontrado.', 'NOT_FOUND');
+        } catch (error) {
+          if (res.headersSent) return;
+          const status = error instanceof HttpError ? error.status : 500;
+          const code = error instanceof HttpError ? error.code : 'INTERNAL_ERROR';
+          if (status === 500) console.error('[erro]', error);
+          sendJson(res, status, { error: { code, message: error.message || 'Erro interno.' } });
+        }
+      });
+      server.listen(port, () => {
+        console.log(`MandaJa a correr em http://localhost:${port}`);
+      });
+      return server;
+    },
+  };
+
+  return app;
+}
+
+function serveStatic(req, res, pathname, { publicDir, adminDir }) {
+  const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
+  const root = isAdmin ? adminDir : publicDir;
+  let relative = isAdmin ? pathname.slice('/admin'.length) : pathname;
+  if (relative === '' || relative === '/') relative = '/index.html';
+
+  let filePath = path.resolve(root, `.${relative}`);
+  if (!filePath.startsWith(path.resolve(root) + path.sep) && filePath !== path.resolve(root)) {
+    sendJson(res, 403, { error: { code: 'FORBIDDEN', message: 'Acesso negado.' } });
+    return;
+  }
+
+  if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+    filePath = path.join(filePath, 'index.html');
+  }
+
+  if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+    // SPA fallback: rotas sem extensão devolvem o index da app correspondente.
+    if (!path.extname(relative)) {
+      filePath = path.join(root, 'index.html');
+    } else {
+      sendJson(res, 404, { error: { code: 'NOT_FOUND', message: 'Ficheiro não encontrado.' } });
+      return;
+    }
+  }
+
+  if (filePath.endsWith('sw.js')) {
+    serveFile(res, filePath, { 'Cache-Control': 'no-cache, no-store, must-revalidate' });
+  } else {
+    serveFile(res, filePath);
+  }
+}
+
+module.exports = { createApp, sendJson };

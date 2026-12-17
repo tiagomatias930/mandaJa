@@ -1,0 +1,220 @@
+'use strict';
+
+const store = require('../store');
+const { HttpError, requireAdmin } = require('../auth');
+const notifications = require('../notifications');
+const { daysUntil } = require('./user');
+const { publicUser } = require('./auth');
+const { availableBalance } = require('../withdrawals');
+
+function balanceOf(userId) {
+  return availableBalance(userId);
+}
+
+module.exports = function registerAdminRoutes(app) {
+  app.get('/api/admin/kpis', async (ctx) => {
+    requireAdmin(ctx);
+    const users = store.state.users.filter((u) => u.role === 'user');
+    const deposits = store.state.deposits;
+    const accepted = deposits.filter((d) => d.status === 'accepted');
+    const pending = deposits.filter((d) => d.status === 'pending');
+    const rejected = deposits.filter((d) => d.status === 'rejected');
+    const paidOut = store.state.withdrawals.filter((w) => ['approved', 'submitting', 'processing', 'paid', 'failed'].includes(w.status))
+      .reduce((sum, w) => sum + Number(w.amount || 0), 0);
+    const totalSaved = accepted.reduce((s, d) => s + Number(d.amount || 0), 0) - paidOut;
+    const now = new Date();
+    const monthPrefix = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+    const monthSaved = accepted
+      .filter((d) => String(d.statusDatetime || d.createdAt).startsWith(monthPrefix))
+      .reduce((s, d) => s + Number(d.amount || 0), 0);
+    const finalized = accepted.length + rejected.length;
+
+    return {
+      body: {
+        users: {
+          total: users.length,
+          active: users.filter((u) => !u.blocked).length,
+          blocked: users.filter((u) => u.blocked).length,
+          withDeposits: new Set(accepted.map((d) => d.userId)).size,
+        },
+        deposits: {
+          total: deposits.length,
+          accepted: accepted.length,
+          pending: pending.length,
+          rejected: rejected.length,
+          conversion: finalized ? Math.round((accepted.length / finalized) * 100) : 0,
+        },
+        money: {
+          totalSaved,
+          monthSaved,
+          averageDeposit: accepted.length ? Math.round(totalSaved / accepted.length) : 0,
+        },
+        withdrawal: {
+          date: store.state.settings.withdrawalDate,
+          method: 'Transferência bancária · WiPay',
+          daysRemaining: daysUntil(store.state.settings.withdrawalDate),
+          accessBlocked: !!store.state.settings.accessBlocked,
+        },
+        recentDeposits: [...deposits]
+          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+          .slice(0, 6)
+          .map((d) => ({
+            id: d.id,
+            referenceId: d.referenceId,
+            amount: Number(d.amount),
+            status: d.status,
+            createdAt: d.createdAt,
+            userName: store.state.users.find((u) => u.id === d.userId)?.name || '—',
+          })),
+      },
+    };
+  });
+
+  app.get('/api/admin/users', async (ctx) => {
+    requireAdmin(ctx);
+    return {
+      body: {
+        users: store.state.users.map((u) => ({
+          ...publicUser(u),
+          balance: balanceOf(u.id),
+          depositsCount: store.state.deposits.filter((d) => d.userId === u.id).length,
+        })).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
+      },
+    };
+  });
+
+  app.patch('/api/admin/users/:id/block', async (ctx) => {
+    const admin = requireAdmin(ctx);
+    const user = store.state.users.find((u) => u.id === ctx.params.id);
+    if (!user) throw new HttpError(404, 'Utilizador não encontrado.', 'USER_NOT_FOUND');
+    if (user.id === admin.id) throw new HttpError(400, 'Não pode bloquear a sua própria conta.', 'CANNOT_BLOCK_SELF');
+
+    user.blocked = !!ctx.body.blocked;
+    store.save();
+    return { body: { user: publicUser(user) } };
+  });
+
+  app.get('/api/admin/deposits', async (ctx) => {
+    requireAdmin(ctx);
+    return {
+      body: {
+        deposits: [...store.state.deposits]
+          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+          .map((d) => ({
+            ...d,
+            amount: Number(d.amount),
+            userName: store.state.users.find((u) => u.id === d.userId)?.name || '—',
+          })),
+      },
+    };
+  });
+
+  app.get('/api/admin/settings', async (ctx) => {
+    requireAdmin(ctx);
+    return { body: { settings: { ...store.state.settings, withdrawalMethod: 'Transferência bancária · WiPay' } } };
+  });
+
+  app.put('/api/admin/settings', async (ctx) => {
+    requireAdmin(ctx);
+    const { withdrawalDate, depositDayOfMonth, accessBlocked } = ctx.body;
+    const previousDate = store.state.settings.withdrawalDate;
+    const previousDepositDay = Number(store.state.settings.depositDayOfMonth || store.state.settings.reminder.dayOfMonth || 1);
+
+    if (withdrawalDate !== undefined) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(withdrawalDate)) ||
+          Number.isNaN(new Date(`${withdrawalDate}T00:00:00Z`).getTime())) {
+        throw new HttpError(400, 'Data de levantamento inválida.', 'INVALID_DATE');
+      }
+      store.state.settings.withdrawalDate = withdrawalDate;
+      if (withdrawalDate !== previousDate) store.state.settings.withdrawalAvailabilityNoticeSentFor = null;
+    }
+    if (depositDayOfMonth !== undefined) {
+      const day = Number(depositDayOfMonth);
+      if (!Number.isInteger(day) || day < 1 || day > 31) {
+        throw new HttpError(400, 'O dia do depósito deve estar entre 1 e 31.', 'INVALID_DEPOSIT_DAY');
+      }
+      store.state.settings.depositDayOfMonth = day;
+      store.state.settings.reminder.dayOfMonth = day;
+      if (day !== previousDepositDay) store.state.settings.reminder.lastSentMonth = null;
+    }
+    if (accessBlocked !== undefined) {
+      store.state.settings.accessBlocked = !!accessBlocked;
+    }
+    store.state.settings.updatedAt = new Date().toISOString();
+    store.save();
+
+    const dateChanged = withdrawalDate !== undefined && withdrawalDate !== previousDate;
+    const depositDayChanged = depositDayOfMonth !== undefined && Number(depositDayOfMonth) !== previousDepositDay;
+    if (depositDayChanged) {
+      notifications.notifyAll({
+        title: 'Dia de depósito actualizado',
+        body: `O dia mensal para fazer o depósito é agora ${store.state.settings.depositDayOfMonth}.`,
+        type: 'system',
+      });
+    }
+    if (dateChanged) {
+      notifications.notifyAll({
+        title: 'Levantamento actualizado',
+        body: `Nova data de levantamento: ${store.state.settings.withdrawalDate}. Os pedidos serão pagos por transferência bancária via WiPay.`,
+        type: 'system',
+      });
+    }
+
+    return { body: { settings: { ...store.state.settings } } };
+  });
+
+  /* ---------------- Lembretes e notificações ---------------- */
+  app.get('/api/admin/notifications', async (ctx) => {
+    requireAdmin(ctx);
+    return {
+      body: {
+        settings: { ...store.state.settings.reminder },
+        log: store.state.notificationLog.slice(0, 50),
+        stats: notifications.stats(),
+      },
+    };
+  });
+
+  app.put('/api/admin/notifications/settings', async (ctx) => {
+    requireAdmin(ctx);
+    const reminder = store.state.settings.reminder;
+    const { enabled, dayOfMonth, time, subject, message } = ctx.body;
+
+    if (enabled !== undefined) reminder.enabled = !!enabled;
+    if (dayOfMonth !== undefined) {
+      const day = Number(dayOfMonth);
+      if (!Number.isInteger(day) || day < 1 || day > 31) {
+        throw new HttpError(400, 'O dia deve estar entre 1 e 31.', 'INVALID_DAY');
+      }
+      const previousDay = Number(store.state.settings.depositDayOfMonth || reminder.dayOfMonth || 1);
+      reminder.dayOfMonth = day;
+      store.state.settings.depositDayOfMonth = day;
+      if (day !== previousDay) reminder.lastSentMonth = null;
+    }
+    if (time !== undefined) {
+      if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(time))) {
+        throw new HttpError(400, 'A hora deve estar no formato 09:00.', 'INVALID_TIME');
+      }
+      reminder.time = time;
+    }
+    if (subject !== undefined) {
+      const value = String(subject).trim();
+      if (value.length < 2 || value.length > 120) throw new HttpError(400, 'Assunto inválido.', 'INVALID_SUBJECT');
+      reminder.subject = value;
+    }
+    if (message !== undefined) {
+      const value = String(message).trim();
+      if (value.length < 10 || value.length > 1000) throw new HttpError(400, 'Mensagem inválida.', 'INVALID_MESSAGE');
+      reminder.message = value;
+    }
+    store.state.settings.updatedAt = new Date().toISOString();
+    store.save();
+    return { body: { settings: { ...reminder }, stats: notifications.stats() } };
+  });
+
+  app.post('/api/admin/notifications/send', async (ctx) => {
+    requireAdmin(ctx);
+    const result = await notifications.sendReminder({ manual: true });
+    return { body: result };
+  });
+};

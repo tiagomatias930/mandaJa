@@ -1,0 +1,350 @@
+'use strict';
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const TOKEN_KEY = 'mandaja_admin_token';
+let token = localStorage.getItem(TOKEN_KEY);
+
+const money = (v) => new Intl.NumberFormat('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v || 0));
+const dateFmt = (v) => v ? new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(v)) : '—';
+function esc(t) { return String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+const STATUS = {
+  accepted: 'Confirmado', pending: 'Pendente', rejected: 'Recusado',
+};
+
+function toast(message, type = '') {
+  const el = $('#toast');
+  el.textContent = message;
+  el.className = `toast ${type}`;
+  el.hidden = false;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.hidden = true; }, 3600);
+}
+
+async function api(path, options = {}) {
+  const headers = { Accept: 'application/json', ...(options.headers || {}) };
+  if (options.body) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(path, { ...options, headers, body: options.body ? JSON.stringify(options.body) : undefined });
+  let data = {};
+  try { data = await response.json(); } catch { /* vazio */ }
+  if (!response.ok) {
+    const error = new Error(data?.error?.message || 'Operação falhada.');
+    error.status = response.status;
+    if (response.status === 401) logout();
+    throw error;
+  }
+  return data;
+}
+
+function logout() {
+  token = null;
+  localStorage.removeItem(TOKEN_KEY);
+  $('#admin-app').hidden = true;
+  $('#admin-auth').hidden = false;
+  $('#admin-auth-error').hidden = true;
+}
+
+async function login(form) {
+  const data = Object.fromEntries(new FormData(form).entries());
+  const btn = $('button[type=submit]', form);
+  btn.disabled = true;
+  $('#admin-auth-error').hidden = true;
+  try {
+    const result = await api('/api/auth/login', { method: 'POST', body: data });
+    if (result.user.role !== 'admin') throw new Error('Esta conta não tem permissões de administrador.');
+    token = result.token;
+    localStorage.setItem(TOKEN_KEY, token);
+    $('#admin-avatar').textContent = result.user.name.charAt(0).toUpperCase();
+    $('#admin-name').textContent = result.user.name;
+    $('#admin-email').textContent = result.user.email;
+    $('#admin-auth').hidden = true;
+    $('#admin-app').hidden = false;
+    await loadAll();
+  } catch (error) {
+    $('#admin-auth-error').textContent = error.message;
+    $('#admin-auth-error').hidden = false;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function loadAll() {
+  try {
+    const [kpis, users, deposits, settings, notificationData, withdrawals] = await Promise.all([
+      api('/api/admin/kpis'), api('/api/admin/users'),
+      api('/api/admin/deposits'), api('/api/admin/settings'),
+      api('/api/admin/notifications'),
+      api('/api/admin/withdrawals'),
+    ]);
+    renderKpis(kpis);
+    renderWithdraw(kpis.withdrawal);
+    renderRecent(kpis.recentDeposits);
+    renderUsers(users.users);
+    renderDeposits(deposits.deposits);
+    fillSettings(settings.settings);
+    renderNotifications(notificationData);
+    renderWithdrawals(withdrawals.withdrawals);
+  } catch (error) {
+    if (error.status !== 401) toast(error.message, 'error');
+  }
+}
+
+function renderWithdrawals(items) {
+  const body = $('#withdrawals-body');
+  if (!body) return;
+  const labels = { pending: 'A aguardar aprovação', submitting: 'A confirmar com WiPay', processing: 'A aguardar banco', paid: 'Pago', approved: 'Aprovado', rejected: 'Recusado', failed: 'Verificação manual' };
+  body.innerHTML = items.length ? items.map((w) => `<tr>
+    <td><strong>${esc(w.userName)}</strong></td><td>${money(w.amount)} AOA</td><td>${esc(w.ibanMasked || '—')}</td>
+    <td><span class="badge ${esc(w.status)}">${labels[w.status] || esc(w.status)}</span>${w.reason ? `<small>${esc(w.reason)}</small>` : ''}${w.lastError ? `<small class="error-text">${esc(w.lastError)}</small>` : ''}</td>
+    <td>${esc(dateFmt(w.createdAt))}</td><td>${w.status === 'pending' ? `<button class="btn small success" data-review="${esc(w.id)}" data-decision="approved">Aprovar</button> <button class="btn small danger" data-review="${esc(w.id)}" data-decision="rejected">Negar</button>` : '—'}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="hint">Sem pedidos de levantamento.</td></tr>';
+  $$('[data-review]').forEach((button) => button.addEventListener('click', async () => {
+    const decision = button.dataset.decision;
+    const reason = window.prompt(decision === 'approved' ? 'Justificação da aprovação:' : 'Motivo da recusa:');
+    if (reason === null) return;
+    try {
+      const result = await api(`/api/admin/withdrawals/${encodeURIComponent(button.dataset.review)}`, { method: 'PATCH', body: { status: decision, reason } });
+      toast(decision === 'approved'
+        ? result.mock ? 'Levantamento enviado no modo de demonstração.' : 'Levantamento enviado à WiPay.'
+        : 'Levantamento recusado.', 'ok');
+      await loadAll();
+    } catch (error) { toast(error.message, 'error'); }
+  }));
+}
+
+function renderKpis(k) {
+  const cards = [
+    { label: 'Total poupado', value: `${money(k.money.totalSaved)} AOA`, meta: `${money(k.money.monthSaved)} AOA este mês`, pct: 100 },
+    { label: 'Depósitos confirmados', value: k.deposits.accepted, meta: `${k.deposits.pending} pendentes · ${k.deposits.rejected} recusados`, pct: k.deposits.conversion },
+    { label: 'Utilizadores activos', value: k.users.active, meta: `${k.users.blocked} bloqueados · ${k.users.total} no total`, pct: k.users.total ? Math.round(k.users.active / k.users.total * 100) : 0 },
+    { label: 'Taxa de conversão', value: `${k.deposits.conversion}%`, meta: 'Pagamentos aprovados / finalizados', pct: k.deposits.conversion },
+  ];
+  $('#kpis').innerHTML = cards.map((c) => `<div class="kpi">
+    <div class="label">${esc(c.label)}</div><div class="value">${esc(c.value)}</div>
+    <div class="meta">${esc(c.meta)}</div><div class="bar"><span style="width:${Math.max(0, Math.min(100, c.pct))}%"></span></div>
+  </div>`).join('');
+}
+
+function renderWithdraw(w) {
+  const days = w.daysRemaining;
+  const label = days === null ? 'A definir' : days > 0 ? `Faltam ${days} dias` : days === 0 ? 'É hoje!' : 'Já disponível';
+  $('#withdraw-info').innerHTML = `
+    <div class="big-date">${esc(label)}</div>
+    <div class="row"><span>Data</span><strong>${esc(dateFmt(w.date))}</strong></div>
+    <div class="row"><span>Método</span><strong>${esc(w.method)}</strong></div>
+    <div class="row"><span>Acesso dos utilizadores</span><strong>${w.accessBlocked ? 'Bloqueado' : 'Normal'}</strong></div>`;
+}
+
+function renderRecent(list) {
+  $('#recent-deposits').innerHTML = list.length ? list.map((d) => `
+    <div class="mini-item"><div><strong>${esc(d.userName)}</strong><small>${esc(d.referenceId)} · ${esc(dateFmt(d.createdAt))}</small></div>
+    <div style="text-align:right"><strong>${money(d.amount)} AOA</strong><br><span class="badge ${d.status}">${STATUS[d.status] || d.status}</span></div></div>`).join('')
+    : '<p class="hint">Sem actividade registada.</p>';
+}
+
+function renderUsers(users) {
+  $('#users-body').innerHTML = users.map((u) => `
+    <tr>
+      <td><strong>${esc(u.name)}${u.role === 'admin' ? ' <span class="badge admin">admin</span>' : ''}</strong><small>${esc(u.email)}</small></td>
+      <td>${esc(u.phone)}</td>
+      <td><strong>${money(u.balance)} AOA</strong></td>
+      <td>${u.depositsCount}</td>
+      <td><span class="badge ${u.role === 'admin' ? 'admin' : u.blocked ? 'blocked' : 'active'}">${u.role === 'admin' ? 'admin' : u.blocked ? 'bloqueado' : 'activo'}</span></td>
+      <td>${u.role === 'admin' ? '—' : `<button class="btn small ${u.blocked ? 'success' : 'danger'}" data-block="${esc(u.id)}" data-value="${!u.blocked}">${u.blocked ? 'Desbloquear' : 'Bloquear'}</button>`}</td>
+    </tr>`).join('');
+
+  $$('[data-block]').forEach((btn) => btn.addEventListener('click', async () => {
+    try {
+      await api(`/api/admin/users/${encodeURIComponent(btn.dataset.block)}/block`, {
+        method: 'PATCH', body: { blocked: btn.dataset.value === 'true' },
+      });
+      toast(btn.dataset.value === 'true' ? 'Utilizador bloqueado.' : 'Utilizador desbloqueado.', 'ok');
+      await loadAll();
+    } catch (error) { toast(error.message, 'error'); }
+  }));
+}
+
+function renderDeposits(deposits) {
+  $('#deposits-body').innerHTML = deposits.length ? deposits.map((d) => `
+    <tr><td><strong>${esc(d.referenceId)}</strong></td><td>${esc(d.userName)}</td>
+    <td><strong>${money(d.amount)} AOA</strong></td>
+    <td><span class="badge ${d.status}">${STATUS[d.status] || d.status}</span></td>
+    <td>${esc(dateFmt(d.statusDatetime || d.createdAt))}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="hint">Sem depósitos registados.</td></tr>';
+}
+
+function renderNotifications(data) {
+  const s = data.stats;
+  const cards = [
+    { label: 'Próximo envio', value: s.nextSendAt ? dateFmt(s.nextSendAt) : 'Desactivado', meta: s.enabled ? 'Lembrete automático activo' : 'Lembrete desactivado', pct: s.enabled ? 100 : 0 },
+    { label: 'E-mails enviados', value: s.emailsSent, meta: `${s.simulatedSends} simulações · ${s.failed} falhas`, pct: 100 },
+    { label: 'Último envio', value: s.lastSentAt ? dateFmt(s.lastSentAt) : 'Nunca', meta: 'Registo mais recente', pct: 100 },
+    { label: 'Avisos por ler', value: s.inAppUnread, meta: 'Notificações na app', pct: 100 },
+  ];
+  $('#notification-kpis').innerHTML = cards.map((c) => `<div class="kpi">
+    <div class="label">${esc(c.label)}</div><div class="value">${esc(c.value)}</div>
+    <div class="meta">${esc(c.meta)}</div><div class="bar"><span style="width:${c.pct}%"></span></div>
+  </div>`).join('');
+
+  const form = $('#reminder-form');
+  const r = data.settings;
+  form.elements.enabled.checked = !!r.enabled;
+  form.elements.time.value = r.time;
+  form.elements.subject.value = r.subject;
+  form.elements.message.value = r.message;
+  $('#provider-mode').textContent = s.simulated
+    ? 'Simulação activa: defina RESEND_API_KEY no .env para enviar e-mails reais.'
+    : 'Integração com a Resend activa.';
+
+  $('#reminder-log').innerHTML = data.log.length ? data.log.slice(0, 12).map((l) => `
+    <div class="log-item"><div><strong>${esc(l.to)}</strong><small>${esc(dateFmt(l.at))} · ${l.kind === 'test' ? 'teste' : l.kind === 'notification' ? 'notificação' : l.manual ? 'manual' : 'automático'}${l.error ? ' · ' + esc(l.error) : ''}</small></div>
+    <span class="badge ${l.status}">${l.status === 'sent' ? 'enviado' : l.status === 'failed' ? 'falha' : 'simulado'}</span></div>`).join('')
+    : '<p class="hint">Sem envios registados.</p>';
+}
+
+function fillSettings(s) {
+  $('#settings-form').elements.withdrawalDate.value = s.withdrawalDate;
+  $('#settings-form').elements.depositDayOfMonth.value = String(s.depositDayOfMonth || s.reminder?.dayOfMonth || 1);
+  $('#settings-form').elements.accessBlocked.checked = !!s.accessBlocked;
+}
+
+function go(section) {
+  $$('.side-nav button').forEach((b) => b.classList.toggle('active', b.dataset.section === section));
+  $$('.section').forEach((s) => s.classList.toggle('active', s.id === `section-${section}`));
+  const titles = {
+    overview: ['Visão geral', 'Acompanhe a actividade da carteira.'],
+    users: ['Utilizadores', 'Gestão de contas e acessos — bloqueie ou desbloqueie o acesso à carteira.'],
+    deposits: ['Depósitos', 'Todas as transacções registadas na plataforma.'],
+    withdrawals: ['Pedidos de levantamento', 'Analise cada pedido e registe uma justificação para a decisão.'],
+    settings: ['Definições gerais', 'Configure o dia mensal do depósito e a data de levantamento para todos os utilizadores.'],
+    notifications: ['Lembretes e notificações', 'Defina quando o app envia e-mail e avisos para o utilizador fazer o depósito mensal.'],
+  };
+  $('#page-title').textContent = titles[section][0];
+  $('#page-sub').textContent = titles[section][1];
+}
+
+function bind() {
+  $('#admin-login-form').addEventListener('submit', (e) => { e.preventDefault(); login(e.target); });
+  $('#admin-logout').addEventListener('click', logout);
+  $$('.side-nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.section)));
+  $('#reload-btn').addEventListener('click', async () => { await loadAll(); toast('Dados actualizados.', 'ok'); });
+  $('#settings-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const body = {
+      withdrawalDate: form.elements.withdrawalDate.value,
+      depositDayOfMonth: Number(form.elements.depositDayOfMonth.value),
+      accessBlocked: form.elements.accessBlocked.checked,
+    };
+    const status = $('#settings-status');
+    status.hidden = true;
+    try {
+      await api('/api/admin/settings', { method: 'PUT', body });
+      status.textContent = 'Definições guardadas com sucesso.';
+      status.classList.remove('error');
+      status.hidden = false;
+      await loadAll();
+      toast('Definições guardadas.', 'ok');
+    } catch (error) {
+      status.textContent = error.message;
+      status.classList.add('error');
+      status.hidden = false;
+    }
+  });
+
+  $('#reminder-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const body = {
+      enabled: form.elements.enabled.checked,
+      time: form.elements.time.value,
+      subject: form.elements.subject.value,
+      message: form.elements.message.value,
+    };
+    const status = $('#reminder-status');
+    status.hidden = true;
+    try {
+      await api('/api/admin/notifications/settings', { method: 'PUT', body });
+      status.textContent = 'Configuração guardada.';
+      status.classList.remove('error');
+      status.hidden = false;
+      await loadAll();
+    } catch (error) {
+      status.textContent = error.message;
+      status.classList.add('error');
+      status.hidden = false;
+    }
+  });
+
+  $('#send-reminder-btn').addEventListener('click', async (event) => {
+    const btn = event.currentTarget;
+    btn.disabled = true;
+    const result = $('#send-result');
+    result.hidden = true;
+    try {
+      const data = await api('/api/admin/notifications/send', { method: 'POST' });
+      if (data.skipped) {
+        result.textContent = data.reason;
+        result.classList.add('error');
+      } else {
+        result.textContent = `${data.sent} destinatário(s) · ${data.failed} falha(s)${data.simulated ? ' · simulação' : ''}`;
+        result.classList.remove('error');
+        toast('Lembrete processado.', 'ok');
+        await loadAll();
+      }
+      result.hidden = false;
+    } catch (error) {
+      result.textContent = error.message;
+      result.classList.add('error');
+      result.hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#email-test-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = $('#email-test-status');
+    const button = $('button[type=submit]', form);
+    status.hidden = true;
+    button.disabled = true;
+    try {
+      await api('/api/admin/notifications/test-email', {
+        method: 'POST', body: { email: form.elements.email.value },
+      });
+      status.textContent = `E-mail de teste enviado para ${form.elements.email.value}.`;
+      status.classList.remove('error');
+      toast('E-mail de teste enviado.', 'ok');
+      await loadAll();
+    } catch (error) {
+      status.textContent = error.message;
+      status.classList.add('error');
+    } finally {
+      status.hidden = false;
+      button.disabled = false;
+    }
+  });
+
+  for (let day = 1; day <= 31; day++) {
+    $('#deposit-day').insertAdjacentHTML('beforeend', `<option value="${day}">${day}</option>`);
+  }
+}
+
+bind();
+$('#today').textContent = new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date());
+if (token) {
+  api('/api/auth/me').then((r) => {
+    if (r.user.role !== 'admin') return logout();
+    $('#admin-avatar').textContent = r.user.name.charAt(0).toUpperCase();
+    $('#admin-name').textContent = r.user.name;
+    $('#admin-email').textContent = r.user.email;
+    $('#admin-auth').hidden = true;
+    $('#admin-app').hidden = false;
+    loadAll();
+  }).catch(() => logout());
+} else {
+  $('#admin-auth').hidden = false;
+}

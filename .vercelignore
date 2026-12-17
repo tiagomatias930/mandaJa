@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.aws/
+.agents/
+.codex/
+data/
+node_modules/
+.next/
+*.log

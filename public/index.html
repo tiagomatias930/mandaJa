@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="pt-AO">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2f6bff">
+  <meta name="description" content="MandaJa — a sua carteira digital de poupança em kwanza.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+  <title>MandaJa — Carteira Digital</title>
+</head>
+<body>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.7 12 3l9 7.7V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-deposit" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a2 2 0 0 1 2 2v1M3 7.5V18a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 10h-5a2.5 2.5 0 0 0 0 5h5z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M15 16l4-4-4-4M19 12H9"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+  <symbol id="i-spinner" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6 18 18M18 6 6 18"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2 2 0 0 0-3-3L5 17z"/><path d="m14 6 4 4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/></symbol>
+</svg>
+
+<!-- ===================== AUTENTICAÇÃO ===================== -->
+<div id="auth-screen" class="auth-screen">
+  <div class="auth-wrap">
+    <div class="brand">
+      <img class="brand-logo" src="/logo.png" alt="MandaJa">
+      <div class="brand-name">MandaJa</div>
+    </div>
+
+    <div class="auth-heading">
+      <h1>A sua poupança,<br><span>sempre à mão.</span></h1>
+      <p>Deposite todos os meses e acompanhe o seu saldo em kwanza.</p>
+    </div>
+
+    <div class="auth-card">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="login">Entrar</button>
+        <button type="button" class="tab" data-tab="register">Criar conta</button>
+      </div>
+
+      <form id="login-form" class="auth-form" autocomplete="on">
+        <label>Email
+          <input type="email" name="email" placeholder="o_seu@email.ao" required autocomplete="username">
+        </label>
+        <label>Palavra-passe
+          <input type="password" name="password" placeholder="••••••••" required autocomplete="current-password">
+        </label>
+        <button type="submit" class="btn primary">Entrar na carteira</button>
+      </form>
+
+      <form id="register-form" class="auth-form" hidden>
+        <label>Nome completo
+          <input type="text" name="name" placeholder="Ana Wiyaya" required>
+        </label>
+        <label>Email
+          <input type="email" name="email" placeholder="o_seu@email.ao" required autocomplete="username">
+        </label>
+        <label>Número de telemóvel
+          <input type="tel" name="phone" placeholder="923000000" inputmode="numeric" maxlength="9" required>
+        </label>
+        <label>Palavra-passe
+          <input type="password" name="password" placeholder="Mínimo 6 caracteres" minlength="6" required autocomplete="new-password">
+        </label>
+        <label class="consent-row"><input type="checkbox" name="acceptTerms" value="true" required><span>Li e aceito a <a href="/legal" target="_blank" rel="noopener">Política de privacidade e os Termos de utilização</a>.</span></label>
+        <button type="submit" class="btn primary">Criar a minha conta</button>
+      </form>
+
+      <div id="auth-error" class="form-error" hidden></div>
+      <p id="auth-hint" class="auth-hint">Demonstração: tiagomatias072@gmail.com / senha123</p>
+    </div>
+
+    <p class="auth-foot"><svg class="ic"><use href="#i-shield"/></svg> Pagamentos protegidos pela WiPay</p>
+  </div>
+</div>
+
+<!-- ===================== APLICAÇÃO ===================== -->
+<div id="app-screen" hidden>
+  <header class="topbar">
+    <div class="greeting">
+      <span id="greeting-word">Olá</span>, <strong id="top-name">—</strong>
+      <small id="top-role"></small>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="refresh-btn" title="Actualizar" aria-label="Actualizar"><svg class="ic"><use href="#i-refresh"/></svg></button>
+      <button class="icon-btn bell" id="bell-btn" title="Notificações" aria-label="Notificações">
+        <svg class="ic"><use href="#i-bell"/></svg><span id="bell-badge" class="bell-badge" hidden>0</span>
+      </button>
+      <div class="avatar" id="avatar">M</div>
+    </div>
+  </header>
+
+  <div id="notification-panel" class="notification-panel" hidden>
+    <div class="np-head">
+      <strong>Notificações</strong>
+      <button id="np-read-all" type="button">Marcar todas como lidas</button>
+    </div>
+    <div id="np-list" class="np-list"></div>
+  </div>
+
+  <main class="main">
+    <!-- INÍCIO -->
+    <section id="screen-home" class="screen active">
+      <div class="balance-card">
+        <div class="balance-top">
+          <span class="balance-brand"><svg class="ic"><use href="#i-wallet"/></svg> MandaJa Wallet</span>
+          <span class="balance-chip">•••• 2600</span>
+        </div>
+        <p class="balance-label">Saldo disponível</p>
+        <h2 class="balance-value"><span id="balance-value">0,00</span><small>AOA</small></h2>
+        <div class="balance-foot">
+          <span><svg class="ic"><use href="#i-check"/></svg> <span id="deposit-count">0 depósitos confirmados</span></span>
+          <span id="balance-date">12/26</span>
+        </div>
+      </div>
+
+      <div class="quick-actions">
+        <button data-go="deposit"><span class="q-icon"><svg class="ic"><use href="#i-deposit"/></svg></span>Depositar</button>
+        <button data-go="statement"><span class="q-icon"><svg class="ic"><use href="#i-list"/></svg></span>Extrato</button>
+        <button data-go="profile"><span class="q-icon"><svg class="ic"><use href="#i-user"/></svg></span>Perfil</button>
+      <button data-go="goals"><span class="q-icon"><svg class="ic"><use href="#i-chart"/></svg></span>Metas</button>
+        <button data-go="withdrawals"><span class="q-icon"><svg class="ic"><use href="#i-wallet"/></svg></span>Levantar</button>
+      </div>
+
+      <div class="countdown-card">
+        <div class="countdown-icon"><svg class="ic"><use href="#i-clock"/></svg></div>
+        <div class="countdown-body">
+          <p>Próximo levantamento</p>
+          <h3 id="countdown-title">A definir</h3>
+          <span id="countdown-detail">Aguardando definição do administrador</span>
+        </div>
+        <svg class="ic chevron"><use href="#i-list"/></svg>
+      </div>
+      <div class="countdown-card">
+        <div class="countdown-icon"><svg class="ic"><use href="#i-deposit"/></svg></div>
+        <div class="countdown-body">
+          <p>Dia mensal do depósito</p>
+          <h3 id="deposit-schedule-day">A definir</h3>
+          <span>Definido pelo administrador para todos os utilizadores</span>
+        </div>
+      </div>
+
+      <div class="section-title">
+        <h3>Actividade recente</h3>
+        <button class="link-btn" data-go="statement">Ver tudo</button>
+      </div>
+      <div id="recent-list" class="card-list"></div>
+    </section>
+
+    <section id="screen-goals" class="screen">
+      <div class="screen-head"><h2>Metas de longo prazo</h2><p>Planeie o valor e o ritmo da sua poupança.</p></div>
+      <form id="goal-form" class="panel deposit-panel">
+        <label class="field-label">Nome da meta<input name="name" required minlength="2" maxlength="80" placeholder="Ex.: Fundo de emergência"></label>
+        <label class="field-label">Valor necessário (AOA)<input name="targetAmount" type="number" min="1" required inputmode="decimal"></label>
+        <label class="field-label">Valor por depósito (AOA)<input name="contributionAmount" type="number" min="1" required inputmode="decimal"></label>
+        <label class="field-label">Periodicidade<select name="period"><option value="monthly">Mensal</option><option value="weekly">Semanal</option><option value="daily">Diária</option></select></label>
+        <button class="btn primary wide" type="submit">Criar meta</button>
+        <p class="fine-print">Os depósitos são feitos por si; a periodicidade é um plano, não uma cobrança automática.</p>
+      </form>
+      <div id="goals-list" class="card-list"></div>
+    </section>
+
+    <section id="screen-withdrawals" class="screen">
+      <div class="screen-head"><h2>Levantamentos</h2><p>Receba o seu saldo por transferência bancária através da WiPay.</p></div>
+      <div id="withdrawal-availability" class="panel withdrawal-notice"></div>
+      <form id="withdrawal-form" class="panel deposit-panel">
+        <label class="field-label">Valor a levantar (AOA)<input name="amount" type="number" min="1" step="0.01" required inputmode="decimal"></label>
+        <label class="field-label">IBAN angolano<input name="iban" type="text" minlength="25" maxlength="34" placeholder="AO06 0000 0000 0000 0000 0000 1" required autocomplete="off" autocapitalize="characters"></label>
+        <p class="fine-print">A WiPay envia levantamentos para uma conta bancária com IBAN angolano. O pedido fica sujeito à aprovação do administrador; depois é processado pela WiPay.</p>
+        <button class="btn primary wide" type="submit">Pedir levantamento</button>
+      </form>
+      <div id="withdrawals-list" class="card-list"></div>
+    </section>
+
+    <!-- DEPÓSITO -->
+    <section id="screen-deposit" class="screen">
+      <div class="screen-head">
+        <h2>Novo depósito</h2>
+        <p>Adicione o valor mensal da sua poupança.</p>
+      </div>
+
+      <div class="panel deposit-panel">
+        <label class="field-label" for="amount-input">Valor a depositar</label>
+        <div class="amount-box">
+          <input id="amount-input" type="number" min="1" step="0.01" inputmode="decimal" placeholder="0">
+          <span>AOA</span>
+        </div>
+        <div class="amount-chips">
+          <button type="button" data-amount="5000">5 000</button>
+          <button type="button" data-amount="10000">10 000</button>
+          <button type="button" data-amount="20000">20 000</button>
+          <button type="button" data-amount="50000">50 000</button>
+        </div>
+        <div class="info-row">
+          <span>Método de pagamento</span>
+          <strong>WiPay · Multicaixa / Unitel Money</strong>
+        </div>
+        <label class="field-label" for="deposit-goal">Associar a uma meta (opcional)</label>
+        <select id="deposit-goal"><option value="">Poupança geral</option></select>
+        <div class="info-row">
+          <span>Telemóvel associado</span>
+          <strong id="deposit-phone">—</strong>
+        </div>
+        <button id="deposit-btn" class="btn primary wide">Continuar para pagamento</button>
+        <p class="fine-print">Será encaminhado para o gateway seguro da WiPay. O saldo é actualizado automaticamente após confirmação.</p>
+      </div>
+    </section>
+
+    <!-- EXTRATO -->
+    <section id="screen-statement" class="screen">
+      <div class="screen-head">
+        <h2>Extrato</h2>
+        <p>Histórico de depósitos e levantamentos.</p>
+      </div>
+      <div class="summary-strip">
+        <div><span>Total poupado</span><strong id="statement-total">0,00 AOA</strong></div>
+        <div><span>Confirmados</span><strong id="statement-confirmed">0</strong></div>
+      </div>
+      <div id="deposit-list" class="card-list"></div>
+    </section>
+
+    <!-- PERFIL -->
+    <section id="screen-profile" class="screen">
+      <div class="profile-cover">
+        <div class="profile-identity">
+          <div class="avatar big" id="profile-avatar">M</div>
+          <h2 id="profile-name">—</h2>
+          <p id="profile-email">—</p>
+          <span class="profile-role" id="profile-role">Poupança mensal</span>
+        </div>
+      </div>
+
+      <div class="profile-stats">
+        <div><span>Saldo</span><strong id="profile-balance">0 AOA</strong></div>
+        <div><span>Depósitos</span><strong id="profile-deposits">0</strong></div>
+        <div><span>Levantamento</span><strong id="profile-days">—</strong></div>
+      </div>
+
+      <h3 class="group-title">A minha conta</h3>
+      <div class="panel profile-panel">
+        <button type="button" class="profile-row" data-edit="profile">
+          <span class="row-ic"><svg class="ic"><use href="#i-user"/></svg></span>
+          <span class="row-body"><strong>Nome e contactos</strong><small id="profile-summary">—</small></span>
+          <span class="row-arrow">›</span>
+        </button>
+        <div class="profile-row static">
+          <span class="row-ic"><svg class="ic"><use href="#i-edit"/></svg></span>
+          <span class="row-body"><strong>Telemóvel</strong><small id="profile-phone">—</small></span>
+        </div>
+        <div class="profile-row static">
+          <span class="row-ic"><svg class="ic"><use href="#i-calendar"/></svg></span>
+          <span class="row-body"><strong>Membro desde</strong><small id="profile-since">—</small></span>
+        </div>
+      </div>
+
+      <h3 class="group-title">A minha poupança</h3>
+      <div class="panel profile-panel">
+        <div class="info-row"><span>Data de levantamento</span><strong id="profile-date">—</strong></div>
+        <div class="info-row"><span>Método</span><strong id="profile-method">—</strong></div>
+        <div class="info-row"><span>Total poupado</span><strong id="profile-total">0 AOA</strong></div>
+      </div>
+
+      <h3 class="group-title">Preferências</h3>
+      <div class="panel profile-panel">
+        <label class="pref-row">
+          <span><strong>Notificações na app</strong><small>Avisos de depósitos e lembretes</small></span>
+          <input type="checkbox" id="pref-inapp">
+        </label>
+        <label class="pref-row">
+          <span><strong>E-mails de lembrete</strong><small>Aviso mensal para fazer o depósito</small></span>
+          <input type="checkbox" id="pref-email">
+        </label>
+        <label class="pref-row">
+          <span><strong>Sons de notificação</strong><small>Som diferente para depósitos, levantamentos e outros avisos</small></span>
+          <input type="checkbox" id="pref-sounds">
+        </label>
+        <p class="fine-print">As alterações são guardadas automaticamente.</p>
+      </div>
+
+      <h3 class="group-title">Segurança</h3>
+      <div class="panel profile-panel">
+        <button type="button" class="profile-row" id="change-password-btn">
+          <span class="row-ic"><svg class="ic"><use href="#i-lock"/></svg></span>
+          <span class="row-body"><strong>Alterar palavra-passe</strong><small>Actualize a sua palavra-passe de acesso</small></span>
+          <span class="row-arrow">›</span>
+        </button>
+      </div>
+      <div class="panel profile-panel"><button type="button" id="enable-push" class="btn secondary wide">Activar notificações push</button><p class="fine-print">Receba avisos mesmo com a aplicação fechada. É necessária a configuração VAPID no servidor.</p></div>
+      <p class="legal-link"><a href="/legal">Política de privacidade e termos de utilização</a></p>
+
+      <button id="admin-link" class="btn secondary wide" hidden>Abrir painel administrativo</button>
+      <button id="logout-btn" class="btn ghost wide">Terminar sessão</button>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button data-go="home" class="active"><svg class="ic"><use href="#i-home"/></svg><span>Início</span></button>
+    <button data-go="deposit"><svg class="ic"><use href="#i-deposit"/></svg><span>Depositar</span></button>
+    <button data-go="statement"><svg class="ic"><use href="#i-list"/></svg><span>Extrato</span></button>
+    <button data-go="goals"><svg class="ic"><use href="#i-chart"/></svg><span>Metas</span></button>
+    <button data-go="profile"><svg class="ic"><use href="#i-user"/></svg><span>Perfil</span></button>
+  </nav>
+</div>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><strong id="modal-title">—</strong><button type="button" id="modal-close" aria-label="Fechar"><svg class="ic"><use href="#i-close"/></svg></button></div>
+    <form id="modal-form"></form>
+    <div id="modal-error" class="form-error" hidden></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<div id="loading" class="loading-overlay" hidden><svg class="ic spin"><use href="#i-spinner"/></svg></div>
+
+<script src="/app.js" defer></script>
+</body>
+</html>
