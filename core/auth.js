@@ -72,6 +72,7 @@ function requireUser(ctx) {
   if (!claims) throw new HttpError(401, 'Sessão expirada. Faça login novamente.', 'UNAUTHORIZED');
   const user = require('./store').state.users.find((u) => u.id === claims.sub);
   if (!user) throw new HttpError(401, 'Utilizador não encontrado.', 'UNAUTHORIZED');
+  if (user.emailVerified === false) throw new HttpError(403, 'Confirme o seu e-mail para continuar.', 'EMAIL_NOT_VERIFIED');
   if (user.blocked) throw new HttpError(423, 'O seu acesso foi bloqueado pelo administrador.', 'ACCOUNT_BLOCKED');
   if (require('./store').state.settings.accessBlocked) {
     throw new HttpError(423, 'O acesso está temporariamente suspenso.', 'ACCESS_SUSPENDED');

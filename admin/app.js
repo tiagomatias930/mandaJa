@@ -199,7 +199,7 @@ function renderNotifications(data) {
     : 'Integração com a Resend activa.';
 
   $('#reminder-log').innerHTML = data.log.length ? data.log.slice(0, 12).map((l) => `
-    <div class="log-item"><div><strong>${esc(l.to)}</strong><small>${esc(dateFmt(l.at))} · ${l.kind === 'test' ? 'teste' : l.kind === 'notification' ? 'notificação' : l.manual ? 'manual' : 'automático'}${l.error ? ' · ' + esc(l.error) : ''}</small></div>
+    <div class="log-item"><div><strong>${esc(l.to)}</strong><small>${esc(dateFmt(l.at))} · ${l.kind === 'test' ? 'teste' : l.kind === 'verification' ? 'confirmação de e-mail' : l.kind === 'notification' ? 'notificação' : l.manual ? 'manual' : 'automático'}${l.error ? ' · ' + esc(l.error) : ''}</small></div>
     <span class="badge ${l.status}">${l.status === 'sent' ? 'enviado' : l.status === 'failed' ? 'falha' : 'simulado'}</span></div>`).join('')
     : '<p class="hint">Sem envios registados.</p>';
 }

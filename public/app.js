@@ -6,6 +6,7 @@ const TOKEN_KEY = 'mandaja_token';
 
 const state = {
   token: localStorage.getItem(TOKEN_KEY),
+  verificationEmail: null,
   me: null,
   deposits: [],
   notifications: [],
@@ -152,6 +153,17 @@ function showAuth(message) {
   if (message) showAuthError(message);
 }
 
+function showEmailVerification(email) {
+  state.verificationEmail = String(email || '').trim().toLowerCase();
+  $('#login-form').hidden = true;
+  $('#register-form').hidden = true;
+  $('#email-verification-form').hidden = false;
+  $('#auth-hint').hidden = true;
+  $('#verification-email-label').textContent = state.verificationEmail;
+  $('#email-verification-form').elements.code.value = '';
+  $('#email-verification-form').elements.code.focus();
+}
+
 function showAuthError(message) {
   const el = $('#auth-error');
   el.textContent = message;
@@ -166,10 +178,17 @@ async function submitAuth(form, kind) {
   loading(true);
   try {
     const result = await api(`/api/auth/${kind}`, { method: 'POST', body: data });
+    if (kind === 'register' && result.requiresVerification) {
+      showEmailVerification(result.email);
+      showAuthError(result.message);
+      return;
+    }
     state.token = result.token;
     localStorage.setItem(TOKEN_KEY, result.token);
     await loadMe();
   } catch (error) {
+    if (kind === 'register' && error.code === 'OTP_EMAIL_FAILED') showEmailVerification(data.email);
+    if (kind === 'login' && error.code === 'EMAIL_NOT_VERIFIED') showEmailVerification(data.email);
     showAuthError(error.message);
   } finally {
     btn.disabled = false;
@@ -475,6 +494,8 @@ function bind() {
     $$('.tab').forEach((t) => t.classList.toggle('active', t === tab));
     $('#login-form').hidden = tab.dataset.tab !== 'login';
     $('#register-form').hidden = tab.dataset.tab !== 'register';
+    $('#email-verification-form').hidden = true;
+    $('#auth-hint').hidden = false;
     $('#auth-error').hidden = true;
     $('#auth-hint').textContent = tab.dataset.tab === 'login'
       ? 'Demonstração: tiagomatias072@gmail.com / senha123'
@@ -483,6 +504,40 @@ function bind() {
 
   $('#login-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(e.target, 'login'); });
   $('#register-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(e.target, 'register'); });
+  $('#email-verification-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = $('button[type="submit"]', form);
+    button.disabled = true;
+    $('#auth-error').hidden = true;
+    loading(true);
+    try {
+      const result = await api('/api/auth/verify-email', {
+        method: 'POST', body: { email: state.verificationEmail, code: form.elements.code.value },
+      });
+      state.token = result.token;
+      localStorage.setItem(TOKEN_KEY, result.token);
+      await loadMe();
+    } catch (error) {
+      showAuthError(error.message);
+    } finally {
+      button.disabled = false;
+      loading(false);
+    }
+  });
+  $('#resend-verification-btn').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    $('#auth-error').hidden = true;
+    try {
+      await api('/api/auth/resend-verification', { method: 'POST', body: { email: state.verificationEmail } });
+      showAuthError('Se a conta estiver pendente, enviámos um novo código. Verifique a caixa de entrada e o spam.');
+    } catch (error) {
+      showAuthError(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
   $$('[data-go]').forEach((el) => el.addEventListener('click', () => go(el.dataset.go)));
   $$('.amount-chips button').forEach((btn) => btn.addEventListener('click', () => {
     $('#amount-input').value = btn.dataset.amount;

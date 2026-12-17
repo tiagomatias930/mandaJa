@@ -182,6 +182,18 @@ async function sendTestEmail(to) {
   });
 }
 
+async function sendVerificationEmail(to, name, code) {
+  if (!config.resend.apiKey) {
+    throw new Error('O envio de códigos por e-mail não está configurado. Contacte o suporte.');
+  }
+  return sendLoggedEmail({
+    to,
+    subject: 'MandaJa — confirme o seu endereço de e-mail',
+    message: `Olá, ${String(name || '').trim().split(/\s+/)[0] || 'utilizador'}!\n\nO seu código de confirmação é: ${code}\n\nO código expira em 15 minutos. Se não criou uma conta MandaJa, ignore esta mensagem.`,
+    kind: 'verification',
+  });
+}
+
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -311,5 +323,6 @@ async function runScheduledTasks() {
 
 module.exports = {
   addNotification, notifyAll, listFor, markRead, markAllRead,
-  sendReminder, stats, startScheduler, runScheduledTasks, luandaNow, sendWithdrawalAvailabilityNotice, sendTestEmail,
+  sendReminder, stats, startScheduler, runScheduledTasks, luandaNow, sendWithdrawalAvailabilityNotice,
+  sendTestEmail, sendVerificationEmail,
 };
