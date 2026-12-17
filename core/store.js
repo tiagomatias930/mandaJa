@@ -57,15 +57,32 @@ function normalizeState(input) {
   for (const key of ['users', 'deposits', 'goals', 'withdrawals', 'pushSubscriptions', 'notifications', 'notificationLog']) {
     if (!Array.isArray(next[key])) next[key] = [];
   }
+  const demoUserIds = new Set(next.users.filter((user) => String(user.id || '').startsWith('usr_demo_')).map((user) => user.id));
+  next.users = next.users.filter((user) => !demoUserIds.has(user.id));
+  next.deposits = next.deposits.filter((item) => !demoUserIds.has(item.userId) &&
+    !String(item.id || '').startsWith('dep_demo_') && !String(item.referenceId || '').startsWith('MDJ-DEMO-'));
+  for (const key of ['goals', 'withdrawals', 'pushSubscriptions']) {
+    next[key] = next[key].filter((item) => !demoUserIds.has(item.userId));
+  }
+  next.notifications = next.notifications.filter((item) => !demoUserIds.has(item.userId) &&
+    !String(item.id || '').startsWith('not_demo_') && !String(item.data?.referenceId || '').startsWith('MDJ-DEMO-') &&
+    item.data?.simulated !== true && item.data?.simulated !== 'true');
+  next.notificationLog = next.notificationLog.filter((item) => item.status !== 'simulated');
   if (!WITHDRAWAL_METHODS.includes(next.settings.withdrawalMethod)) next.settings.withdrawalMethod = DEFAULT_WITHDRAWAL_METHOD;
   next.users.forEach((user) => { user.preferences = user.preferences || { email: true, inApp: true }; });
   return next;
 }
 
 let localState = initialState();
+let localNeedsDemoCleanup = false;
 if (!useDatabase) {
   try {
-    localState = normalizeState(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')));
+    const persisted = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    localNeedsDemoCleanup = (persisted.users || []).some((user) => String(user.id || '').startsWith('usr_demo_')) ||
+      (persisted.deposits || []).some((item) => String(item.id || '').startsWith('dep_demo_') || String(item.referenceId || '').startsWith('MDJ-DEMO-')) ||
+      (persisted.notifications || []).some((item) => String(item.id || '').startsWith('not_demo_') || item.data?.simulated === true || item.data?.simulated === 'true') ||
+      (persisted.notificationLog || []).some((item) => item.status === 'simulated');
+    localState = normalizeState(persisted);
   } catch { localState = initialState(); }
 }
 
@@ -84,6 +101,8 @@ function save() {
   fs.writeFileSync(tmp, JSON.stringify(localState, null, 2), 'utf8');
   fs.renameSync(tmp, DATA_FILE);
 }
+
+if (localNeedsDemoCleanup) save();
 
 function createSqlClient() {
   if (!sqlClient) {
@@ -216,6 +235,9 @@ async function importSnapshot(snapshot, { overwrite = false } = {}) {
 function seed() {
   const state = currentState();
   if (state.meta.seeded) return;
+  if (!config.admin.email || !config.admin.password) {
+    throw new Error('Configure ADMIN_EMAIL e ADMIN_PASSWORD antes do primeiro arranque.');
+  }
   const now = new Date().toISOString();
   state.users.push({
     id: 'usr_admin', name: config.admin.name, email: config.admin.email.toLowerCase(), phone: '900000000',
@@ -223,32 +245,6 @@ function seed() {
     preferences: { email: true, inApp: true }, createdAt: now,
   });
 
-  if (config.seedDemo) {
-    const demoUsers = [
-      { name: 'Ana Wiyaya', email: 'tiagomatias072@gmail.com', phone: '923000001', amount: 15000 },
-      { name: 'Miguel Bunga', email: 'miguel@exemplo.ao', phone: '923000002', amount: 27500 },
-      { name: 'Carla José', email: 'carla@exemplo.ao', phone: '923000003', amount: 12000 },
-    ];
-    demoUsers.forEach((user, index) => {
-      const userId = `usr_demo_${index + 1}`;
-      state.users.push({
-        id: userId, name: user.name, email: user.email, phone: user.phone,
-        password: hashPassword('senha123'), role: 'user', blocked: false,
-        preferences: { email: true, inApp: true }, createdAt: now,
-      });
-      const when = new Date(Date.now() - (index + 1) * 3 * 24 * 3600 * 1000).toISOString();
-      state.deposits.push({
-        id: `dep_demo_${index + 1}`, referenceId: `MDJ-DEMO-${index + 1}`, userId,
-        amount: String(user.amount), currency: 'aoa', customer: user.phone, status: 'accepted',
-        statusReason: '2000', statusDatetime: when, processor: 'sandbox', wipayId: `demo-${index + 1}`, createdAt: when,
-      });
-      state.notifications.push({
-        id: `not_demo_${index + 1}`, userId, title: 'Depósito confirmado',
-        body: `${user.amount.toLocaleString('pt-PT')} AOA creditados na sua poupança.`,
-        type: 'deposit', data: { referenceId: `MDJ-DEMO-${index + 1}` }, read: index !== 0, createdAt: when,
-      });
-    });
-  }
   state.meta.seeded = true;
   save();
 }

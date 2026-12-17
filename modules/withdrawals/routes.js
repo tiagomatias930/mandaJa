@@ -3,7 +3,6 @@
 const crypto = require('node:crypto');
 const store = require('../../core/store');
 const wipay = require('../../core/wipay');
-const { applyCashoutResult } = require('../../core/payments');
 const { HttpError, requireUser, requireAdmin } = require('../../core/auth');
 const notifications = require('../../core/notifications');
 const {
@@ -157,7 +156,6 @@ module.exports = function registerWithdrawalRoutes(app) {
       item.status = 'processing';
       item.wipayId = result.id || null;
       item.ibanMasked = item.ibanMasked || maskIban(item.iban);
-      item.cashoutMock = result.mock;
       delete item.iban;
       item.retryAfterUntil = null;
       store.save();
@@ -166,16 +164,8 @@ module.exports = function registerWithdrawalRoutes(app) {
         body: `${Number(item.amount).toLocaleString('pt-PT')} AOA. A WiPay recebeu o pedido; avisaremos quando o banco confirmar o pagamento.`,
         type: 'withdrawal', data: { withdrawalId: item.id, status: item.status }, url: '/?screen=withdrawals',
       });
-      if (result.mock) {
-        const callback = { reference_id: item.cashoutReference, id: item.wipayId, amount: Number(item.amount).toFixed(2), status: 'accepted', status_reason: '2000' };
-        setTimeout(() => {
-          store.withRequest(() => applyCashoutResult(callback)).catch((error) => {
-            console.error('[levantamentos] falha no callback simulado:', error.message);
-          });
-        }, 1000).unref?.();
-      }
     }
 
-    return { body: { withdrawal: publicWithdrawal(item), mock: result.mock } };
+    return { body: { withdrawal: publicWithdrawal(item) } };
   });
 };

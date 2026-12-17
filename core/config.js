@@ -18,8 +18,6 @@ const port = Number(process.env.PORT || 3000);
 const publicUrl = (process.env.PUBLIC_URL || `http://localhost:${port}`).replace(/\/+$/, '');
 const wipayClientId = process.env.WIPAY_CLIENT_ID || '';
 const wipayClientSecret = process.env.WIPAY_CLIENT_SECRET || '';
-const wipayMock = String(process.env.MOCK_WIPAY || '').toLowerCase() === 'true' ||
-  !(wipayClientId && wipayClientSecret);
 
 module.exports = {
   port,
@@ -30,18 +28,14 @@ module.exports = {
   databaseUrl: process.env.DATABASE_URL_POOLED || process.env.POSTGRES_URL || process.env.DATABASE_URL || '',
   cronSecret: process.env.CRON_SECRET || '',
   admin: {
-    email: process.env.ADMIN_EMAIL || 'admin@mandaja.ao',
-    password: process.env.ADMIN_PASSWORD || 'admin123',
+    email: process.env.ADMIN_EMAIL || '',
+    password: process.env.ADMIN_PASSWORD || '',
     name: process.env.ADMIN_NAME || 'Administrador',
   },
-  seedDemo: String(process.env.SEED_DEMO || 'true').toLowerCase() === 'true',
   wipay: {
     clientId: wipayClientId,
     clientSecret: wipayClientSecret,
     baseUrl: (process.env.WIPAY_BASE_URL || 'https://api.wipay.ao').replace(/\/+$/, ''),
-    mock: wipayMock,
-    cashoutMock: process.env.MOCK_WIPAY_CASHOUT === undefined
-      ? wipayMock : String(process.env.MOCK_WIPAY_CASHOUT).toLowerCase() === 'true',
   },
   resend: {
     apiKey: process.env.RESEND_API_KEY || '',

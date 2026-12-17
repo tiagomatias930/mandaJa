@@ -3,6 +3,7 @@
 const config = require('./config');
 const store = require('./store');
 const push = require('./push');
+const { HttpError } = require('./auth');
 const { availableBalance } = require('./withdrawals');
 
 function uid(prefix) {
@@ -202,7 +203,7 @@ function escapeHtml(text) {
 
 /**
  * Envia o lembrete mensal a todos os utilizadores elegíveis.
- * manual=true ignora o dia/hora e não marca o mês como enviado (para testes).
+ * manual=true ignora o dia/hora e não marca o mês como enviado.
  */
 async function sendReminder({ manual = false } = {}) {
   const reminder = store.state.settings.reminder;
@@ -221,7 +222,9 @@ async function sendReminder({ manual = false } = {}) {
 
   const users = store.state.users.filter((u) => u.role === 'user' && !u.blocked &&
     u.email && u.preferences?.email !== false);
-  const simulated = !config.resend.apiKey;
+  if (!config.resend.apiKey) {
+    throw new HttpError(503, 'O envio de e-mails não está configurado no servidor.', 'EMAIL_DELIVERY_NOT_CONFIGURED');
+  }
   let sent = 0;
   let failed = 0;
 
@@ -231,16 +234,12 @@ async function sendReminder({ manual = false } = {}) {
     let status = 'sent';
     let error = null;
 
-    if (simulated) {
-      status = 'simulated';
-    } else {
-      try {
-        await sendEmail(user.email, subject, message);
-      } catch (err) {
-        status = 'failed';
-        error = err.message;
-        failed++;
-      }
+    try {
+      await sendEmail(user.email, subject, message);
+    } catch (err) {
+      status = 'failed';
+      error = err.message;
+      failed++;
     }
     if (status !== 'failed') sent++;
 
@@ -249,7 +248,6 @@ async function sendReminder({ manual = false } = {}) {
         title: subject,
         body: message.split('\n').filter(Boolean)[0] || 'Não esqueça o seu depósito mensal.',
         type: 'reminder',
-        data: { simulated },
       });
     }
 
@@ -271,7 +269,7 @@ async function sendReminder({ manual = false } = {}) {
   }
 
   return {
-    skipped: false, simulated, sent, failed,
+    skipped: false, sent, failed,
     total: users.length, at: new Date().toISOString(), manual,
   };
 }
@@ -289,9 +287,8 @@ function stats() {
 
   return {
     enabled: !!reminder.enabled,
-    simulated: !config.resend.apiKey,
+    emailConfigured: Boolean(config.resend.apiKey),
     emailsSent: log.filter((l) => l.status === 'sent').length,
-    simulatedSends: log.filter((l) => l.status === 'simulated').length,
     failed: log.filter((l) => l.status === 'failed').length,
     lastSentAt: log[0]?.at || null,
     nextSendAt: reminder.enabled ? new Date(Date.UTC(year, month - 1, day, hh, mm)).toISOString() : null,

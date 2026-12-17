@@ -101,7 +101,7 @@ module.exports = function registerUserRoutes(app) {
     }
     const referenceId = `MDJ-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
-    const { checkoutUrl, mock } = await wipay.createPayment({
+    const { checkoutUrl } = await wipay.createPayment({
       amount,
       referenceId,
       customer: user.phone,
@@ -133,7 +133,7 @@ module.exports = function registerUserRoutes(app) {
       data: { referenceId },
     });
 
-    return { status: 201, body: { checkoutUrl, referenceId, mock, amount } };
+    return { status: 201, body: { checkoutUrl, referenceId, amount } };
   });
 
   /* ---------------- Notificações ---------------- */

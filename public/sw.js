@@ -1,9 +1,9 @@
 'use strict';
 
-const CACHE = 'mandaja-v3';
+const CACHE = 'mandaja-v4';
 const SHELL = [
   '/', '/index.html', '/styles.css', '/app.js',
-  '/manifest.webmanifest', '/icon-192.png', '/icon-512.png',
+  '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/logo.png',
   '/toqueGeral.mp3', '/toqueSaque.mp3', '/toqueManda-ja.wav',
 ];
 
@@ -40,6 +40,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  // Respostas autenticadas e dados pessoais nunca entram na cache do service worker.
+  if (new URL(request.url).pathname.startsWith('/api/')) return;
 
   // Navegação: rede primeiro, com fallback para a app shell (offline).
   if (request.mode === 'navigate') {

@@ -117,6 +117,11 @@ button { cursor: pointer; }
 .auth-switch-copy { margin: 20px 0 0; text-align: center; color: #858fa2; font-size: 12px; }.auth-switch-copy button { padding: 0; border: 0; background: none; color: var(--blue); font-weight: 700; }
 .auth-foot { display: flex; align-items: center; justify-content: center; gap: 7px; color: #8a94a8; font-size: 11px; margin-top: 23px; }
 .auth-foot .ic { width: 16px; height: 16px; }
+.offline-banner { display: flex; align-items: flex-start; gap: 10px; max-width: 500px; margin: 0 auto 4px; padding: 12px 18px; border: 1px solid #f1d28b; border-radius: 14px; color: #6f4c08; background: #fff8e8; font-size: 12px; line-height: 1.45; }
+.offline-banner > span:last-child { display: grid; gap: 2px; }
+.offline-banner small { color: #826b3e; font-size: 11px; }
+.offline-indicator { width: 9px; height: 9px; margin-top: 4px; flex: none; border-radius: 50%; background: #d28b14; box-shadow: 0 0 0 4px rgba(210,139,20,.13); }
+.offline-mode .topbar { padding-top: 12px; }
 
 /* ---------------- Botões ---------------- */
 .btn {
@@ -288,6 +293,8 @@ button { cursor: pointer; }
   .auth-switch-copy button { min-height: 36px; padding: 0 4px; font-size: 12px; }
   .auth-foot { max-width: 280px; margin: 20px auto 0; font-size: 10px; line-height: 1.45; text-align: center; }
   .auth-foot .ic { width: 15px; height: 15px; }
+  .offline-banner { margin: 12px 16px 0; padding: 11px 13px; border-radius: 12px; font-size: 11px; }
+  .offline-banner small { font-size: 10px; }
 }
 @media (max-width: 390px) {
   .auth-content { padding-right: 16px; padding-left: 16px; }

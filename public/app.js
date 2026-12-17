@@ -3,6 +3,7 @@
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const TOKEN_KEY = 'mandaja_token';
+const OFFLINE_SNAPSHOT_PREFIX = 'mandaja_offline_snapshot:';
 
 const state = {
   token: localStorage.getItem(TOKEN_KEY),
@@ -16,6 +17,7 @@ const state = {
   soundEnabled: localStorage.getItem('mandaja_notification_sounds') !== 'false',
   unread: 0,
   screen: 'home',
+  offlineMode: false,
 };
 
 const NOTIFICATION_SOUNDS = {
@@ -79,6 +81,108 @@ const money = (value) => new Intl.NumberFormat('pt-PT', {
   minimumFractionDigits: 2, maximumFractionDigits: 2,
 }).format(Number(value || 0));
 
+function formatAmountInput(value) {
+  const normalized = String(value ?? '').replace(/\s/g, '').replace(/[^\d,]/g, '');
+  if (!normalized) return '';
+  const parts = normalized.split(',');
+  const whole = parts[0].replace(/\D/g, '');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  if (parts.length < 2) return grouped;
+  return `${grouped},${parts.slice(1).join('').replace(/\D/g, '').slice(0, 2)}`;
+}
+
+function parseAmountInput(value) {
+  const normalized = String(value ?? '').replace(/\s/g, '').replace(/\./g, '').replace(',', '.');
+  return normalized ? Number(normalized) : NaN;
+}
+
+function bindAmountInputs(root = document) {
+  $$('[data-thousands]', root).forEach((input) => {
+    if (input.dataset.formatBound) return;
+    input.dataset.formatBound = 'true';
+    input.value = formatAmountInput(input.value);
+    input.addEventListener('input', () => {
+      const before = input.value;
+      const cursor = input.selectionStart ?? before.length;
+      const left = before.slice(0, cursor);
+      const digitsBefore = left.replace(/\D/g, '').length;
+      const commaBefore = left.includes(',');
+      const decimalDigitsBefore = commaBefore ? left.slice(left.indexOf(',') + 1).replace(/\D/g, '').length : 0;
+      const formatted = formatAmountInput(before);
+      input.value = formatted;
+      let nextCursor = 0;
+      if (commaBefore && formatted.includes(',')) {
+        nextCursor = formatted.indexOf(',') + 1 + decimalDigitsBefore;
+      } else if (digitsBefore > 0) {
+        let digitsSeen = 0;
+        for (; nextCursor < formatted.length; nextCursor++) {
+          if (/\d/.test(formatted[nextCursor]) && ++digitsSeen >= digitsBefore) {
+            nextCursor++;
+            break;
+          }
+        }
+      }
+      try { input.setSelectionRange(nextCursor, nextCursor); } catch { /* input without text selection */ }
+    });
+    input.addEventListener('blur', () => {
+      if (input.value.endsWith(',')) input.value = input.value.slice(0, -1);
+    });
+  });
+}
+
+function offlineSnapshotKey() {
+  if (!state.token) return null;
+  try {
+    const payload = state.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const claims = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '=')));
+    if (!claims.sub || (claims.exp && claims.exp <= Math.floor(Date.now() / 1000))) return null;
+    return `${OFFLINE_SNAPSHOT_PREFIX}${claims.sub}`;
+  } catch { return null; }
+}
+
+function readOfflineSnapshot() {
+  const key = offlineSnapshotKey();
+  if (!key) return null;
+  try {
+    const snapshot = JSON.parse(localStorage.getItem(key) || 'null');
+    return snapshot?.me?.user?.id && key === `${OFFLINE_SNAPSHOT_PREFIX}${snapshot.me.user.id}` ? snapshot : null;
+  } catch { return null; }
+}
+
+function saveOfflineSnapshot() {
+  const key = state.me?.user?.id ? `${OFFLINE_SNAPSHOT_PREFIX}${state.me.user.id}` : null;
+  if (!key) return;
+  try {
+    localStorage.setItem(key, JSON.stringify({
+      me: state.me,
+      deposits: state.deposits,
+      notifications: state.notifications,
+      goals: state.goals,
+      withdrawals: state.withdrawals,
+      savedAt: new Date().toISOString(),
+    }));
+  } catch { /* Offline data is optional when browser storage is unavailable. */ }
+}
+
+function restoreOfflineSnapshot(snapshot) {
+  state.me = snapshot.me;
+  state.deposits = Array.isArray(snapshot.deposits) ? snapshot.deposits : [];
+  state.notifications = Array.isArray(snapshot.notifications) ? snapshot.notifications : [];
+  state.goals = Array.isArray(snapshot.goals) ? snapshot.goals : [];
+  state.withdrawals = Array.isArray(snapshot.withdrawals) ? snapshot.withdrawals : [];
+  state.unread = state.notifications.filter((item) => !item.read).length;
+  state.notificationBaselineLoaded = true;
+  setOfflineMode(true);
+  showApp();
+}
+
+function setOfflineMode(offline) {
+  state.offlineMode = Boolean(offline);
+  const banner = $('#offline-banner');
+  if (banner) banner.hidden = !state.offlineMode;
+  $('#app-screen')?.classList.toggle('offline-mode', state.offlineMode);
+}
+
 const dateFmt = (value) => value
   ? new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value))
   : '—';
@@ -117,6 +221,9 @@ function toast(message, type = '') {
 }
 
 async function api(path, options = {}) {
+  if (!navigator.onLine || state.offlineMode) {
+    throw Object.assign(new Error('Sem ligação ao servidor. Esta ação precisa de internet.'), { status: 0 });
+  }
   const headers = { Accept: 'application/json', ...(options.headers || {}) };
   if (options.body) headers['Content-Type'] = 'application/json';
   if (state.token) headers.Authorization = `Bearer ${state.token}`;
@@ -210,6 +317,13 @@ async function submitAuth(form, kind) {
 async function loadMe() {
   loading(true);
   try {
+    if (!navigator.onLine) {
+      const snapshot = readOfflineSnapshot();
+      if (snapshot) restoreOfflineSnapshot(snapshot);
+      else if (state.me) { setOfflineMode(true); showApp(); }
+      else { setOfflineMode(true); showAuth('Ligue-se à internet para iniciar sessão pela primeira vez.'); }
+      return;
+    }
     const [me, deposits, notifications, goals, withdrawals] = await Promise.all([
       api('/api/me'), api('/api/me/deposits'), api('/api/me/notifications'), api('/api/me/goals'), api('/api/me/withdrawals'),
     ]);
@@ -234,10 +348,19 @@ async function loadMe() {
     state.unread = notifications.unread;
     state.goals = goals.goals;
     state.withdrawals = withdrawals.withdrawals;
+    setOfflineMode(false);
+    saveOfflineSnapshot();
     newNotifications.forEach(playNotificationSound);
     showApp();
   } catch (error) {
-    if (error.status !== 401) showAuth(error.message);
+    if (error.status !== 401) {
+      const snapshot = readOfflineSnapshot();
+      if (snapshot) restoreOfflineSnapshot(snapshot);
+      else showAuth(error.message);
+    } else {
+      const snapshotKey = state.me?.user?.id ? `${OFFLINE_SNAPSHOT_PREFIX}${state.me.user.id}` : null;
+      if (snapshotKey) localStorage.removeItem(snapshotKey);
+    }
   } finally {
     loading(false);
   }
@@ -248,6 +371,7 @@ function showApp() {
   const { user, balance, stats, withdrawal } = state.me;
   $('#auth-screen').hidden = true;
   $('#app-screen').hidden = false;
+  setOfflineMode(state.offlineMode);
 
   const hour = new Date().getHours();
   $('#greeting-word').textContent = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
@@ -272,8 +396,9 @@ function showApp() {
     : withdrawalPending
       ? 'Já existe um levantamento em análise ou processamento.'
       : `Levantamentos disponíveis a partir de ${dateFmt(withdrawal.date)}. Saldo actual: ${money(withdrawal.balance)} AOA.`;
-  if (!withdrawalForm.elements.amount.value && withdrawal.balance > 0) withdrawalForm.elements.amount.value = withdrawal.balance;
-  withdrawalForm.querySelectorAll('input, button').forEach((element) => { element.disabled = !withdrawalOpen; });
+  if (!withdrawalForm.elements.amount.value && withdrawal.balance > 0) withdrawalForm.elements.amount.value = formatAmountInput(withdrawal.balance);
+  bindAmountInputs(withdrawalForm);
+  withdrawalForm.querySelectorAll('input, button').forEach((element) => { element.disabled = !withdrawalOpen || state.offlineMode; });
   $('#profile-balance').textContent = `${money(balance)} AOA`;
   $('#profile-total').textContent = `${money(balance)} AOA`;
   $('#profile-deposits').textContent = String(stats.acceptedDeposits);
@@ -467,7 +592,7 @@ function go(screen) {
 /* ---------------- Depósito ---------------- */
 async function doDeposit() {
   const input = $('#amount-input');
-  const amount = Number(input.value);
+  const amount = parseAmountInput(input.value);
   if (!Number.isFinite(amount) || amount <= 0) {
     toast('Introduza um valor válido para o depósito.', 'error');
     input.focus();
@@ -478,18 +603,10 @@ async function doDeposit() {
   loading(true);
   try {
     const result = await api('/api/deposits', { method: 'POST', body: { amount, goalId: $('#deposit-goal')?.value || undefined } });
-    toast(result.mock
-      ? 'Checkout de demonstração aberto. Confirme o pagamento para actualizar o saldo.'
-      : 'A abrir o pagamento seguro da WiPay…', 'ok');
+    toast('A abrir o pagamento seguro da WiPay…', 'ok');
     input.value = '';
     $$('.amount-chips button').forEach((b) => b.classList.remove('active'));
-    if (result.mock) {
-      window.open(result.checkoutUrl, '_blank', 'noopener');
-      // Quando o utilizador regressar, actualizamos os dados.
-      setTimeout(loadMe, 1200);
-    } else {
-      window.location.href = result.checkoutUrl;
-    }
+    window.location.href = result.checkoutUrl;
   } catch (error) {
     toast(error.message, 'error');
   } finally {
@@ -500,6 +617,8 @@ async function doDeposit() {
 
 /* ---------------- Eventos ---------------- */
 function bind() {
+  bindAmountInputs();
+
   const setAuthMode = (mode) => {
     const registering = mode === 'register';
     $$('.tab').forEach((tab) => {
@@ -568,20 +687,20 @@ function bind() {
   });
   $$('[data-go]').forEach((el) => el.addEventListener('click', () => go(el.dataset.go)));
   $$('.amount-chips button').forEach((btn) => btn.addEventListener('click', () => {
-    $('#amount-input').value = btn.dataset.amount;
+    $('#amount-input').value = formatAmountInput(btn.dataset.amount);
     $$('.amount-chips button').forEach((b) => b.classList.toggle('active', b === btn));
   }));
   $('#deposit-btn').addEventListener('click', doDeposit);
   $('#goal-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const body = Object.fromEntries(new FormData(event.currentTarget).entries());
-    body.targetAmount = Number(body.targetAmount); body.contributionAmount = Number(body.contributionAmount);
+    body.targetAmount = parseAmountInput(body.targetAmount); body.contributionAmount = parseAmountInput(body.contributionAmount);
     try { await api('/api/me/goals', { method: 'POST', body }); event.currentTarget.reset(); await loadMe(); toast('Meta criada.', 'ok'); }
     catch (error) { toast(error.message, 'error'); }
   });
   $('#withdrawal-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const body = Object.fromEntries(new FormData(event.currentTarget).entries()); body.amount = Number(body.amount);
+    const body = Object.fromEntries(new FormData(event.currentTarget).entries()); body.amount = parseAmountInput(body.amount);
     try { await api('/api/me/withdrawals', { method: 'POST', body }); event.currentTarget.reset(); await loadMe(); toast('Pedido enviado para aprovação.', 'ok'); }
     catch (error) { toast(error.message, 'error'); }
   });
@@ -598,7 +717,9 @@ function bind() {
       toast('Notificações push activadas.', 'ok');
     } catch (error) { toast(error.message, 'error'); }
   });
-  $('#refresh-btn').addEventListener('click', () => { loadMe().then(() => toast('Dados actualizados.', 'ok')); });
+  $('#refresh-btn').addEventListener('click', () => { setOfflineMode(false); loadMe().then(() => {
+    if (!state.offlineMode) toast('Dados actualizados.', 'ok');
+  }); });
   $('#bell-btn').addEventListener('click', (event) => {
     event.stopPropagation();
     const panel = $('#notification-panel');
@@ -659,6 +780,7 @@ function bind() {
 
   $('#admin-link').addEventListener('click', () => { window.location.href = '/admin/'; });
   $('#logout-btn').addEventListener('click', () => {
+    if (state.me?.user?.id) localStorage.removeItem(`${OFFLINE_SNAPSHOT_PREFIX}${state.me.user.id}`);
     state.token = null;
     state.me = null;
     localStorage.removeItem(TOKEN_KEY);
@@ -673,8 +795,18 @@ function bind() {
     if (state.token && state.me) loadMe();
   });
   window.setInterval(() => {
-    if (!document.hidden && state.token && state.me) loadMe();
+    if (!document.hidden && navigator.onLine && !state.offlineMode && state.token && state.me) loadMe();
   }, 30_000);
+
+  window.addEventListener('offline', () => {
+    const snapshot = readOfflineSnapshot();
+    if (snapshot && !state.me) restoreOfflineSnapshot(snapshot);
+    else setOfflineMode(true);
+  });
+  window.addEventListener('online', () => {
+    setOfflineMode(false);
+    if (state.token) loadMe();
+  });
 }
 
 function base64UrlBytes(value) {

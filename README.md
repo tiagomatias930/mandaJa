@@ -11,7 +11,8 @@ PWA de carteira digital para depósitos mensais de poupança em **kwanza (AOA)**
 - Contador de dias restantes para o levantamento.
 - **Notificações na app**: histórico de avisos de depósitos, lembretes e alterações de levantamento, com contador de não lidas (sino no topo).
 - **Perfil completo**: editar nome/email/telemóvel, alterar palavra-passe e activar/desactivar notificações na app e e-mails de lembrete.
-- Instalável no telemóvel (`manifest.webmanifest` + service worker) e com modo offline para a interface.
+- Instalável no telemóvel (`manifest.webmanifest` + service worker), com interface offline e último estado sincronizado disponível em modo de leitura.
+- Os valores monetários aceitam separador de milhares (por exemplo, `1.000,00 AOA`).
 
 ### Painel administrativo (web em `/admin/`)
 - KPIs: total poupado, depósitos confirmados/pendentes/recusados, utilizadores activos/bloqueados, taxa de conversão e volume do mês.
@@ -42,12 +43,11 @@ npm start          # produção em http://localhost:3000 (após build)
 - App (PWA): <http://localhost:3000/>
 - Admin: <http://localhost:3000/admin/>
 
-Contas criadas no primeiro arranque (alteráveis no `.env`):
+No primeiro arranque é criada a conta administrativa definida no `.env`:
 
 | Perfil | Email | Palavra-passe |
 | --- | --- | --- |
-| Administrador | `admin@mandaja.ao` | `admin123` |
-| Demonstração | `tiagomatias072@gmail.com` | `senha123` |
+| Administrador | `ADMIN_EMAIL` | `ADMIN_PASSWORD` |
 
 > **Segurança:** altere `JWT_SECRET` e a palavra-passe do administrador antes de expor o serviço à internet.
 
@@ -58,9 +58,6 @@ O **user-id** que a WiPay enviou corresponde ao `client_id` (começa por `wp_`).
 ```env
 WIPAY_CLIENT_ID=wp_oooo_client_id
 WIPAY_CLIENT_SECRET=WPS_oooo_client_secret
-MOCK_WIPAY=false
-# true simula cashouts; false envia levantamentos reais para a WiPay
-MOCK_WIPAY_CASHOUT=true
 PUBLIC_URL=https://o-seu-dominio.ao
 ```
 
@@ -102,13 +99,7 @@ RESEND_API_KEY=re_...
 RESEND_FROM=MandaJa <poupanca@mandaja.ao>
 ```
 
-Sem `RESEND_API_KEY` os envios são **simulados**: continuam a criar notificações na app e a aparecer no histórico com o estado “simulado”. Em produção, verifique o domínio usado em `RESEND_FROM` na Resend.
-
-> Nota: com `MOCK_WIPAY=true` os pagamentos continuam simulados mesmo com credenciais reais da WiPay. Mude para `false` para usar a API real.
-
-## Modo de demonstração
-
-Com `MOCK_WIPAY=true` (valor por omissão quando as credenciais estão vazias), o fluxo WiPay é simulado localmente: ao depositar abre-se uma página de checkout de demonstração com botões **“Simular pagamento aprovado”** e **“Simular recusa”**. O saldo actualiza-se da mesma forma que no fluxo real. Isto permite testar a PWA e o painel sem credenciais ou túnel.
+Sem `RESEND_API_KEY`, o envio de e-mails fica indisponível e o painel indica a configuração necessária. Em produção, verifique o domínio usado em `RESEND_FROM` na Resend.
 
 ## Metas, levantamentos e notificações push
 
@@ -118,7 +109,7 @@ Com `MOCK_WIPAY=true` (valor por omissão quando as credenciais estão vazias), 
 - As notificações push são entregues pelo service worker quando o utilizador as activa. Configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` no servidor. Gere as chaves com `npx web-push generate-vapid-keys`.
 - A política de privacidade e os termos iniciais estão em `/legal`; devem ser completados com os dados oficiais da entidade antes de uso comercial.
 
-Para testar a integração WiPay de cashout com credenciais de sandbox, defina `MOCK_WIPAY_CASHOUT=false`, `PUBLIC_URL` para uma URL HTTPS pública (por exemplo, um túnel de desenvolvimento) e use o IBAN de sandbox aceite `AO06000000000000000000001`. Deixe a configuração em `true` para simular sem transferir dinheiro. Um pedido real só aparece como pago depois do callback final da WiPay; uma resposta `202` significa apenas que foi colocado na fila. A conta de produção precisa de ter cashouts configurados e activos no portal WiPay.
+Um pedido real só aparece como pago depois do callback final da WiPay; uma resposta `202` significa apenas que foi colocado na fila. A conta de produção precisa de ter cashouts configurados e activos no portal WiPay.
 
 ## Estrutura
 
@@ -135,7 +126,7 @@ supabase/migrations/       esquema PostgreSQL versionado
 
 ## Supabase e Vercel
 
-O backend suporta PostgreSQL Supabase através de `DATABASE_URL` ou `POSTGRES_URL`; localmente, sem estas variáveis, continua a usar `data/db.json`. Aplique o esquema, faça uma cópia do JSON e importe os dados com `npm run db:import -- ./data/db.json`. O importador recusa substituir registos existentes, excepto com `--overwrite`. Leia [VERCEL.md](./VERCEL.md) para os passos e configuração completos. Não exponha credenciais da base de dados no frontend.
+O backend suporta PostgreSQL Supabase através de `DATABASE_URL` ou `POSTGRES_URL`; localmente, sem estas variáveis, continua a usar `data/db.json`. Aplique as migrações com `npx supabase db push --remote`; a migração mais recente elimina as contas e notificações de demonstração da versão anterior. O modo offline guarda localmente o último estado sincronizado deste utilizador e é apenas de leitura; a primeira ligação e todas as operações financeiras precisam de internet. Faça uma cópia do JSON e importe os dados com `npm run db:import -- ./data/db.json`. O importador recusa substituir registos existentes, excepto com `--overwrite`. Leia [VERCEL.md](./VERCEL.md) para os passos e configuração completos. Não exponha credenciais da base de dados no frontend.
 
 ## Comandos úteis
 
@@ -152,6 +143,6 @@ node scripts/notification-test.js # notificações, perfil e lembretes
 ## Notas de produção
 
 - Sirva sempre por **HTTPS** (obrigatório para PWA e para a WiPay).
-- Troque `JWT_SECRET`, a palavra-passe do administrador e desactive os dados de demonstração (`SEED_DEMO=false`).
+- Defina `JWT_SECRET` e credenciais administrativas fortes antes de expor o serviço à internet.
 - `data/db.json` continua adequado para desenvolvimento local; em produção Vercel configure Supabase PostgreSQL e siga `VERCEL.md`.
 - Nunca exponha `.env` nem o `client_secret` ao frontend.

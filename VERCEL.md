@@ -22,7 +22,7 @@ npx supabase link --project-ref SEU_PROJECT_REF
 npx supabase db push --remote
 ```
 
-Antes do último comando, confirme que o `Target` apresentado é o projecto certo. A migração em `supabase/migrations/20261217000100_create_mandaja_schema.sql` cria as tabelas da app, activa RLS e não cria políticas públicas.
+Antes do último comando, confirme que o `Target` apresentado é o projecto certo. As migrações versionadas criam as tabelas, activam RLS sem políticas públicas e removem os registos de demonstração conhecidos da versão anterior.
 
 ## 3. Fazer cópia e importar `data/db.json`
 
@@ -49,8 +49,6 @@ Em **Project → Settings → Environment Variables**, configure pelo menos para
 - `JWT_SECRET`: segredo aleatório forte; mantenha-o igual em todos os deployments que servem a app.
 - `PUBLIC_URL`: domínio HTTPS público da app, usado nos retornos e callbacks WiPay.
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`.
-- `SEED_DEMO=false` em produção.
-- `MOCK_WIPAY=true` e `MOCK_WIPAY_CASHOUT=true` durante a validação inicial.
 - `WIPAY_CLIENT_ID`, `WIPAY_CLIENT_SECRET`, `WIPAY_BASE_URL` quando activar a WiPay.
 - `RESEND_API_KEY`, `RESEND_FROM`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` quando activar e-mail e push.
 - `CRON_SECRET`, um segredo aleatório, para proteger a rota agendada.
@@ -63,7 +61,7 @@ Não configure `API_BASE_URL` quando quiser usar a API Next.js incluída. Essa v
 2. Confirme que o projecto usa a raiz do repositório, Next.js e `npm run build`.
 3. Configure variáveis separadas para Preview e Production. Não ligue Preview à base de dados de produção; use um projecto/branch Supabase próprio.
 4. Faça deploy primeiro em Preview e valide registo, login, leitura de saldo, metas, notificações e painel admin.
-5. Valide depósitos e levantamentos somente com mocks/sandbox. Não active operações financeiras reais até confirmar callbacks assinados e reconciliação na base.
+5. Valide pagamentos com credenciais sandbox da WiPay e confirme callbacks assinados e reconciliação na base antes de usar credenciais de produção.
 6. Abra `https://<dominio-vercel>/api/health`: a resposta deve indicar `database: connected` e `schema: ready`. `missing_migrations` significa que a ligação funciona, mas o passo 2 ainda não foi aplicado. `DATABASE_AUTH_FAILED` indica problema com a variável de ligação no ambiente Production.
 
 ## 6. Notificações agendadas

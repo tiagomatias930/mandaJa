@@ -7,6 +7,9 @@ const { HttpError } = require('./auth');
 const tokenCache = new Map();
 
 async function getToken(scope) {
+  if (!config.wipay.clientId || !config.wipay.clientSecret) {
+    throw new HttpError(503, 'A integração WiPay não está configurada no servidor.', 'WIPAY_NOT_CONFIGURED');
+  }
   const cached = tokenCache.get(scope);
   if (cached && cached.expiresAt > Date.now() + 30_000) return cached.token;
 
@@ -41,14 +44,6 @@ async function getToken(scope) {
  * têm de estar desligados (redirect: 'manual').
  */
 async function createPayment({ amount, referenceId, customer, successUrl, failureUrl }) {
-  if (config.wipay.mock) {
-    const params = new URLSearchParams({ ref: referenceId, amount: String(amount) });
-    return {
-      checkoutUrl: `${config.publicUrl}/demo-checkout.html?${params}`,
-      mock: true,
-    };
-  }
-
   const token = await getToken('payment');
   const response = await fetch(`${config.wipay.baseUrl}/v1/hosts/payments`, {
     method: 'POST',
@@ -72,7 +67,7 @@ async function createPayment({ amount, referenceId, customer, successUrl, failur
   if (response.status === 303 || (response.status >= 300 && response.status < 400)) {
     const location = response.headers.get('location');
     if (!location) throw new HttpError(502, 'A WiPay não devolveu o URL de pagamento.', 'WIPAY_NO_LOCATION');
-    return { checkoutUrl: location, mock: false };
+    return { checkoutUrl: location };
   }
 
   const detail = await response.text().catch(() => '');
@@ -84,9 +79,6 @@ async function createPayment({ amount, referenceId, customer, successUrl, failur
 }
 
 async function createCashout({ amount, referenceId, iban }) {
-  if (config.wipay.cashoutMock) {
-    return { id: `mock_${referenceId}`, referenceId, status: 'requested', mock: true };
-  }
   if (!config.publicUrl.startsWith('https://')) {
     throw new HttpError(400, 'Configure PUBLIC_URL com um endereço HTTPS público para receber a confirmação da WiPay.', 'WIPAY_CALLBACK_URL_REQUIRED');
   }
@@ -130,7 +122,6 @@ async function createCashout({ amount, referenceId, iban }) {
     id: data.id || null,
     referenceId: data.reference_id || referenceId,
     status: data.status || 'requested',
-    mock: false,
   };
 }
 
@@ -139,7 +130,6 @@ async function createCashout({ amount, referenceId, iban }) {
  * HexEncode(HMAC-SHA-256(signature access_token, raw HTTP body))
  */
 async function verifySignature(rawBody, signatureHeader) {
-  if (config.wipay.mock && config.wipay.cashoutMock) return true;
   if (!signatureHeader || typeof signatureHeader !== 'string') return false;
 
   const token = await getToken('signature');

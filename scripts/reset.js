@@ -1,6 +1,6 @@
 'use strict';
 
-// Apaga a base de dados local e volta a criar o administrador + dados de demonstração.
+// Apaga a base de dados local. O próximo arranque recria apenas o administrador.
 const fs = require('node:fs');
 const config = require('../core/config');
 

@@ -134,5 +134,4 @@ textarea { resize: vertical; line-height: 1.5; }
 .log-item strong { display: block; }
 .log-item small { display: block; }
 .badge.sent { background: #e2f8ef; color: var(--green); }
-.badge.simulated { background: #fff4dd; color: #b97600; }
 .badge.failed { background: #ffe9ed; color: var(--red); }

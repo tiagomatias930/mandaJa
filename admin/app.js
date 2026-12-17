@@ -106,9 +106,7 @@ function renderWithdrawals(items) {
     if (reason === null) return;
     try {
       const result = await api(`/api/admin/withdrawals/${encodeURIComponent(button.dataset.review)}`, { method: 'PATCH', body: { status: decision, reason } });
-      toast(decision === 'approved'
-        ? result.mock ? 'Levantamento enviado no modo de demonstração.' : 'Levantamento enviado à WiPay.'
-        : 'Levantamento recusado.', 'ok');
+      toast(decision === 'approved' ? 'Levantamento enviado à WiPay.' : 'Levantamento recusado.', 'ok');
       await loadAll();
     } catch (error) { toast(error.message, 'error'); }
   }));
@@ -179,7 +177,7 @@ function renderNotifications(data) {
   const s = data.stats;
   const cards = [
     { label: 'Próximo envio', value: s.nextSendAt ? dateFmt(s.nextSendAt) : 'Desactivado', meta: s.enabled ? 'Lembrete automático activo' : 'Lembrete desactivado', pct: s.enabled ? 100 : 0 },
-    { label: 'E-mails enviados', value: s.emailsSent, meta: `${s.simulatedSends} simulações · ${s.failed} falhas`, pct: 100 },
+    { label: 'E-mails enviados', value: s.emailsSent, meta: `${s.failed} falhas`, pct: 100 },
     { label: 'Último envio', value: s.lastSentAt ? dateFmt(s.lastSentAt) : 'Nunca', meta: 'Registo mais recente', pct: 100 },
     { label: 'Avisos por ler', value: s.inAppUnread, meta: 'Notificações na app', pct: 100 },
   ];
@@ -194,13 +192,13 @@ function renderNotifications(data) {
   form.elements.time.value = r.time;
   form.elements.subject.value = r.subject;
   form.elements.message.value = r.message;
-  $('#provider-mode').textContent = s.simulated
-    ? 'Simulação activa: defina RESEND_API_KEY no .env para enviar e-mails reais.'
+  $('#provider-mode').textContent = !s.emailConfigured
+    ? 'Envio de e-mail indisponível. Configure RESEND_API_KEY no servidor.'
     : 'Integração com a Resend activa.';
 
   $('#reminder-log').innerHTML = data.log.length ? data.log.slice(0, 12).map((l) => `
     <div class="log-item"><div><strong>${esc(l.to)}</strong><small>${esc(dateFmt(l.at))} · ${l.kind === 'test' ? 'teste' : l.kind === 'verification' ? 'confirmação de e-mail' : l.kind === 'notification' ? 'notificação' : l.manual ? 'manual' : 'automático'}${l.error ? ' · ' + esc(l.error) : ''}</small></div>
-    <span class="badge ${l.status}">${l.status === 'sent' ? 'enviado' : l.status === 'failed' ? 'falha' : 'simulado'}</span></div>`).join('')
+    <span class="badge ${l.status}">${l.status === 'sent' ? 'enviado' : 'falha'}</span></div>`).join('')
     : '<p class="hint">Sem envios registados.</p>';
 }
 
@@ -289,7 +287,7 @@ function bind() {
         result.textContent = data.reason;
         result.classList.add('error');
       } else {
-        result.textContent = `${data.sent} destinatário(s) · ${data.failed} falha(s)${data.simulated ? ' · simulação' : ''}`;
+        result.textContent = `${data.sent} destinatário(s) · ${data.failed} falha(s)`;
         result.classList.remove('error');
         toast('Lembrete processado.', 'ok');
         await loadAll();

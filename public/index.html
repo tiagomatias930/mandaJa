@@ -146,6 +146,11 @@
     </div>
   </header>
 
+  <div id="offline-banner" class="offline-banner" role="status" hidden>
+    <span class="offline-indicator" aria-hidden="true"></span>
+    <span><strong>Modo offline</strong><small>A mostrar os últimos dados sincronizados. Ações financeiras ficam indisponíveis até voltar a ligar-se.</small></span>
+  </div>
+
   <div id="notification-panel" class="notification-panel" hidden>
     <div class="np-head">
       <strong>Notificações</strong>
@@ -160,13 +165,13 @@
       <div class="balance-card">
         <div class="balance-top">
           <span class="balance-brand"><svg class="ic"><use href="#i-wallet"/></svg> MandaJa Wallet</span>
-          <span class="balance-chip">•••• 2600</span>
+          <span class="balance-chip">AOA</span>
         </div>
         <p class="balance-label">Saldo disponível</p>
         <h2 class="balance-value"><span id="balance-value">0,00</span><small>AOA</small></h2>
         <div class="balance-foot">
           <span><svg class="ic"><use href="#i-check"/></svg> <span id="deposit-count">0 depósitos confirmados</span></span>
-          <span id="balance-date">12/26</span>
+          <span id="balance-date">—</span>
         </div>
       </div>
 
@@ -207,8 +212,8 @@
       <div class="screen-head"><h2>Metas de longo prazo</h2><p>Planeie o valor e o ritmo da sua poupança.</p></div>
       <form id="goal-form" class="panel deposit-panel">
         <label class="field-label">Nome da meta<input name="name" required minlength="2" maxlength="80" placeholder="Ex.: Fundo de emergência"></label>
-        <label class="field-label">Valor necessário (AOA)<input name="targetAmount" type="number" min="1" required inputmode="decimal"></label>
-        <label class="field-label">Valor por depósito (AOA)<input name="contributionAmount" type="number" min="1" required inputmode="decimal"></label>
+        <label class="field-label">Valor necessário (AOA)<input name="targetAmount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
+        <label class="field-label">Valor por depósito (AOA)<input name="contributionAmount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
         <label class="field-label">Periodicidade<select name="period"><option value="monthly">Mensal</option><option value="weekly">Semanal</option><option value="daily">Diária</option></select></label>
         <button class="btn primary wide" type="submit">Criar meta</button>
         <p class="fine-print">Os depósitos são feitos por si; a periodicidade é um plano, não uma cobrança automática.</p>
@@ -220,7 +225,7 @@
       <div class="screen-head"><h2>Levantamentos</h2><p>Receba o seu saldo por transferência bancária através da WiPay.</p></div>
       <div id="withdrawal-availability" class="panel withdrawal-notice"></div>
       <form id="withdrawal-form" class="panel deposit-panel">
-        <label class="field-label">Valor a levantar (AOA)<input name="amount" type="number" min="1" step="0.01" required inputmode="decimal"></label>
+        <label class="field-label">Valor a levantar (AOA)<input name="amount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
         <label class="field-label">IBAN angolano<input name="iban" type="text" minlength="25" maxlength="34" placeholder="AO06 0000 0000 0000 0000 0000 1" required autocomplete="off" autocapitalize="characters"></label>
         <p class="fine-print">A WiPay envia levantamentos para uma conta bancária com IBAN angolano. O pedido fica sujeito à aprovação do administrador; depois é processado pela WiPay.</p>
         <button class="btn primary wide" type="submit">Pedir levantamento</button>
@@ -238,14 +243,14 @@
       <div class="panel deposit-panel">
         <label class="field-label" for="amount-input">Valor a depositar</label>
         <div class="amount-box">
-          <input id="amount-input" type="number" min="1" step="0.01" inputmode="decimal" placeholder="0">
+          <input id="amount-input" type="text" inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands>
           <span>AOA</span>
         </div>
         <div class="amount-chips">
-          <button type="button" data-amount="5000">5 000</button>
-          <button type="button" data-amount="10000">10 000</button>
-          <button type="button" data-amount="20000">20 000</button>
-          <button type="button" data-amount="50000">50 000</button>
+          <button type="button" data-amount="5000">5.000</button>
+          <button type="button" data-amount="10000">10.000</button>
+          <button type="button" data-amount="20000">20.000</button>
+          <button type="button" data-amount="50000">50.000</button>
         </div>
         <div class="info-row">
           <span>Método de pagamento</span>
