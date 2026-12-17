@@ -159,6 +159,10 @@ function showEmailVerification(email) {
   $('#register-form').hidden = true;
   $('#email-verification-form').hidden = false;
   $('#auth-hint').hidden = true;
+  $('.tabs').hidden = true;
+  $('.auth-switch-copy').hidden = true;
+  $('#auth-title').textContent = 'Confirme o seu e-mail';
+  $('#auth-description').textContent = 'Só falta mais um passo para ativar a sua conta MandaJá.';
   $('#verification-email-label').textContent = state.verificationEmail;
   $('#email-verification-form').elements.code.value = '';
   $('#email-verification-form').elements.code.focus();
@@ -172,6 +176,12 @@ function showAuthError(message) {
 
 async function submitAuth(form, kind) {
   const data = Object.fromEntries(new FormData(form).entries());
+  if (kind === 'register' && data.password !== data.confirmPassword) {
+    showAuthError('As palavras-passe não coincidem.');
+    form.elements.confirmPassword.focus();
+    return;
+  }
+  delete data.confirmPassword;
   const btn = $('button[type="submit"]', form);
   btn.disabled = true;
   $('#auth-error').hidden = true;
@@ -490,17 +500,35 @@ async function doDeposit() {
 
 /* ---------------- Eventos ---------------- */
 function bind() {
-  $$('.tab').forEach((tab) => tab.addEventListener('click', () => {
-    $$('.tab').forEach((t) => t.classList.toggle('active', t === tab));
-    $('#login-form').hidden = tab.dataset.tab !== 'login';
-    $('#register-form').hidden = tab.dataset.tab !== 'register';
+  const setAuthMode = (mode) => {
+    const registering = mode === 'register';
+    $$('.tab').forEach((tab) => {
+      const active = tab.dataset.tab === mode;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', String(active));
+    });
+    $('#login-form').hidden = registering;
+    $('#register-form').hidden = !registering;
     $('#email-verification-form').hidden = true;
+    $('.tabs').hidden = false;
+    $('.auth-switch-copy').hidden = false;
+    $('#auth-title').textContent = registering ? 'Crie a sua conta' : 'Bem-vindo de volta';
+    $('#auth-description').textContent = registering
+      ? 'Comece hoje a organizar a sua poupança e os seus objetivos.'
+      : 'Entre na sua conta para continuar a construir os seus planos.';
     $('#auth-hint').hidden = false;
     $('#auth-error').hidden = true;
-    $('#auth-hint').textContent = tab.dataset.tab === 'login'
-      ? 'Demonstração: tiagomatias072@gmail.com / senha123'
-      : 'O seu número deve ter 9 dígitos e começar por 9.';
-  }));
+    $('#auth-hint').textContent = registering
+      ? 'O número deve ter 9 dígitos e começar por 9.'
+      : 'Os seus dados são protegidos e usados apenas para gerir a sua conta.';
+    $('#auth-switch-prompt').textContent = registering ? 'Já tem conta?' : 'Ainda não tem conta?';
+    const switchButton = $('[data-auth-switch]');
+    switchButton.dataset.authSwitch = registering ? 'login' : 'register';
+    switchButton.textContent = registering ? 'Entrar' : 'Criar conta';
+  };
+
+  $$('.tab').forEach((tab) => tab.addEventListener('click', () => setAuthMode(tab.dataset.tab)));
+  $('[data-auth-switch]').addEventListener('click', (event) => setAuthMode(event.currentTarget.dataset.authSwitch));
 
   $('#login-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(e.target, 'login'); });
   $('#register-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(e.target, 'register'); });

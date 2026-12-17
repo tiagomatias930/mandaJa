@@ -41,61 +41,92 @@
   <div class="auth-wrap">
     <div class="brand">
       <img class="brand-logo" src="/logo.png" alt="MandaJa">
-      <div class="brand-name">MandaJa</div>
+      <div class="brand-name">Manda<span>Já</span></div>
     </div>
 
-    <div class="auth-heading">
-      <h1>A sua poupança,<br><span>sempre à mão.</span></h1>
-      <p>Deposite todos os meses e acompanhe o seu saldo em kwanza.</p>
+    <div class="auth-layout">
+      <aside class="auth-showcase" aria-label="Poupe para os seus planos">
+        <div class="showcase-orb showcase-orb-one"></div>
+        <div class="showcase-orb showcase-orb-two"></div>
+        <div class="showcase-copy">
+          <span class="showcase-kicker">A sua carteira, sempre consigo</span>
+          <h2>Pequenos passos.<br>Grandes planos.</h2>
+          <p>Guarde um pouco todos os meses e veja os seus objetivos ganharem forma.</p>
+        </div>
+        <div class="showcase-visual" aria-hidden="true">
+          <div class="visual-phone">
+            <div class="visual-phone-top"><span></span><span></span></div>
+            <div class="visual-brand"><img src="/logo.png" alt=""><span>MandaJá</span></div>
+            <div class="visual-balance-label">Saldo da carteira</div>
+            <div class="visual-balance">•••••• <small>AOA</small></div>
+            <div class="visual-chart"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="visual-goal"><span class="visual-goal-icon">↗</span><span><b>Os seus objetivos</b><small>Um passo de cada vez</small></span><span class="visual-goal-arrow">›</span></div>
+          </div>
+          <div class="visual-float visual-float-check"><span>✓</span><div><b>Depósito confirmado</b><small>A sua poupança cresce</small></div></div>
+          <div class="visual-float visual-float-coins" aria-hidden="true"><span>＋</span></div>
+        </div>
+        <div class="showcase-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      </aside>
+
+      <section class="auth-content" aria-labelledby="auth-title">
+        <div class="auth-heading">
+          <p class="auth-eyebrow">BEM-VINDO AO MANDAJÁ</p>
+          <h1 id="auth-title">Bem-vindo de volta</h1>
+          <p id="auth-description">Entre na sua conta para continuar a construir os seus planos.</p>
+        </div>
+
+        <div class="auth-card">
+          <div class="tabs" role="tablist" aria-label="Acesso à conta">
+            <button type="button" class="tab active" id="login-tab" role="tab" aria-selected="true" aria-controls="login-form" data-tab="login">Entrar</button>
+            <button type="button" class="tab" id="register-tab" role="tab" aria-selected="false" aria-controls="register-form" data-tab="register">Criar conta</button>
+          </div>
+
+          <form id="login-form" class="auth-form" autocomplete="on" role="tabpanel" aria-labelledby="login-tab">
+            <label>Email
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-mail"/></svg><input type="email" name="email" placeholder="nome@exemplo.com" required autocomplete="username"></span>
+            </label>
+            <label>Palavra-passe
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="password" name="password" placeholder="A sua palavra-passe" required autocomplete="current-password"></span>
+            </label>
+            <button type="submit" class="btn primary">Entrar na minha conta <span aria-hidden="true">→</span></button>
+          </form>
+
+          <form id="register-form" class="auth-form" hidden role="tabpanel" aria-labelledby="register-tab">
+            <label>Nome completo
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-user"/></svg><input type="text" name="name" placeholder="O seu nome completo" required autocomplete="name"></span>
+            </label>
+            <label>Email
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-mail"/></svg><input type="email" name="email" placeholder="nome@exemplo.com" required autocomplete="username"></span>
+            </label>
+            <label>Número de telemóvel
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-user"/></svg><input type="tel" name="phone" placeholder="923 000 000" inputmode="numeric" maxlength="9" required autocomplete="tel"></span>
+            </label>
+            <label>Palavra-passe
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="password" name="password" placeholder="Pelo menos 6 caracteres" minlength="6" required autocomplete="new-password"></span>
+            </label>
+            <label>Confirmar palavra-passe
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="password" name="confirmPassword" placeholder="Repita a palavra-passe" minlength="6" required autocomplete="new-password"></span>
+            </label>
+            <label class="consent-row"><input type="checkbox" name="acceptTerms" value="true" required><span>Li e aceito a <a href="/legal" target="_blank" rel="noopener">Política de privacidade e os Termos de utilização</a>.</span></label>
+            <button type="submit" class="btn primary">Criar a minha conta <span aria-hidden="true">→</span></button>
+          </form>
+
+          <form id="email-verification-form" class="auth-form" hidden>
+            <p class="auth-hint">Enviámos um código de 6 dígitos para <strong id="verification-email-label"></strong>. O código expira em 15 minutos.</p>
+            <label>Código de confirmação
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-mail"/></svg><input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required></span>
+            </label>
+            <button type="submit" class="btn primary">Confirmar e-mail <span aria-hidden="true">→</span></button>
+            <button type="button" id="resend-verification-btn" class="btn secondary">Reenviar código</button>
+          </form>
+
+          <div id="auth-error" class="form-error" role="alert" hidden></div>
+          <p id="auth-hint" class="auth-hint">Os seus dados são protegidos e usados apenas para gerir a sua conta.</p>
+          <p class="auth-switch-copy"><span id="auth-switch-prompt">Ainda não tem conta?</span> <button type="button" data-auth-switch="register">Criar conta</button></p>
+        </div>
+        <p class="auth-foot"><svg class="ic"><use href="#i-shield"/></svg> Os seus dados e a sua poupança estão protegidos</p>
+      </section>
     </div>
-
-    <div class="auth-card">
-      <div class="tabs" role="tablist">
-        <button type="button" class="tab active" data-tab="login">Entrar</button>
-        <button type="button" class="tab" data-tab="register">Criar conta</button>
-      </div>
-
-      <form id="login-form" class="auth-form" autocomplete="on">
-        <label>Email
-          <input type="email" name="email" placeholder="o_seu@email.ao" required autocomplete="username">
-        </label>
-        <label>Palavra-passe
-          <input type="password" name="password" placeholder="••••••••" required autocomplete="current-password">
-        </label>
-        <button type="submit" class="btn primary">Entrar na carteira</button>
-      </form>
-
-      <form id="register-form" class="auth-form" hidden>
-        <label>Nome completo
-          <input type="text" name="name" placeholder="Ana Wiyaya" required>
-        </label>
-        <label>Email
-          <input type="email" name="email" placeholder="o_seu@email.ao" required autocomplete="username">
-        </label>
-        <label>Número de telemóvel
-          <input type="tel" name="phone" placeholder="923000000" inputmode="numeric" maxlength="9" required>
-        </label>
-        <label>Palavra-passe
-          <input type="password" name="password" placeholder="Mínimo 6 caracteres" minlength="6" required autocomplete="new-password">
-        </label>
-        <label class="consent-row"><input type="checkbox" name="acceptTerms" value="true" required><span>Li e aceito a <a href="/legal" target="_blank" rel="noopener">Política de privacidade e os Termos de utilização</a>.</span></label>
-        <button type="submit" class="btn primary">Criar a minha conta</button>
-      </form>
-
-      <form id="email-verification-form" class="auth-form" hidden>
-        <p class="auth-hint">Enviámos um código de 6 dígitos para <strong id="verification-email-label"></strong>. O código expira em 15 minutos.</p>
-        <label>Código de confirmação
-          <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required>
-        </label>
-        <button type="submit" class="btn primary">Confirmar e-mail</button>
-        <button type="button" id="resend-verification-btn" class="btn secondary">Reenviar código</button>
-      </form>
-
-      <div id="auth-error" class="form-error" hidden></div>
-      <p id="auth-hint" class="auth-hint">Demonstração: tiagomatias072@gmail.com / senha123</p>
-    </div>
-
-    <p class="auth-foot"><svg class="ic"><use href="#i-shield"/></svg> Pagamentos protegidos pela WiPay</p>
   </div>
 </div>
 
