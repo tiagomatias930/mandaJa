@@ -26,7 +26,8 @@ module.exports = {
   publicUrl,
   jwtSecret: process.env.JWT_SECRET || 'dev-secret-change-me',
   dataFile: path.join(__dirname, '..', 'data', 'db.json'),
-  databaseUrl: process.env.DATABASE_URL || process.env.POSTGRES_URL || '',
+  // Functions Vercel devem usar primeiro a ligação pooled/transaction mode.
+  databaseUrl: process.env.DATABASE_URL_POOLED || process.env.POSTGRES_URL || process.env.DATABASE_URL || '',
   cronSecret: process.env.CRON_SECRET || '',
   admin: {
     email: process.env.ADMIN_EMAIL || 'admin@mandaja.ao',

@@ -45,7 +45,7 @@ A importação inclui utilizadores e palavras-passe com hash, depósitos, metas,
 
 Em **Project → Settings → Environment Variables**, configure pelo menos para Production:
 
-- `POSTGRES_URL` (Marketplace) ou `DATABASE_URL` (transaction pooler Supabase).
+- `DATABASE_URL_POOLED` (preferida), `POSTGRES_URL` ou `DATABASE_URL` (use sempre o transaction pooler na Vercel).
 - `JWT_SECRET`: segredo aleatório forte; mantenha-o igual em todos os deployments que servem a app.
 - `PUBLIC_URL`: domínio HTTPS público da app, usado nos retornos e callbacks WiPay.
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`.
