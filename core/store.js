@@ -2,8 +2,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { createRequire } = require('node:module');
 const { AsyncLocalStorage } = require('node:async_hooks');
+const postgres = require('postgres');
 const config = require('./config');
 const { hashPassword } = require('./auth');
 const { WITHDRAWAL_METHODS, DEFAULT_WITHDRAWAL_METHOD } = require('./constants');
@@ -11,7 +11,6 @@ const { WITHDRAWAL_METHODS, DEFAULT_WITHDRAWAL_METHOD } = require('./constants')
 const DATA_FILE = config.dataFile;
 const requestStorage = new AsyncLocalStorage();
 const useDatabase = Boolean(config.databaseUrl);
-const runtimeRequire = createRequire(__filename);
 let sqlClient;
 
 function endOfThisMonth() {
@@ -88,7 +87,6 @@ function save() {
 
 function createSqlClient() {
   if (!sqlClient) {
-    const postgres = runtimeRequire('postgres');
     sqlClient = postgres(config.databaseUrl, {
       max: 1,
       prepare: false,
