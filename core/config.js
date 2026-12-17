@@ -26,6 +26,8 @@ module.exports = {
   publicUrl,
   jwtSecret: process.env.JWT_SECRET || 'dev-secret-change-me',
   dataFile: path.join(__dirname, '..', 'data', 'db.json'),
+  databaseUrl: process.env.DATABASE_URL || process.env.POSTGRES_URL || '',
+  cronSecret: process.env.CRON_SECRET || '',
   admin: {
     email: process.env.ADMIN_EMAIL || 'admin@mandaja.ao',
     password: process.env.ADMIN_PASSWORD || 'admin123',

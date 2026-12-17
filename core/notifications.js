@@ -288,6 +288,10 @@ function stats() {
 }
 
 function startScheduler() {
+  if (store.databaseEnabled) {
+    console.log('[lembretes] agendador contínuo desactivado; use uma função agendada.');
+    return;
+  }
   const check = async () => {
     try { await sendReminder({ manual: false }); }
     catch (error) { console.error('[lembrete] falha no agendamento:', error.message); }
@@ -299,7 +303,13 @@ function startScheduler() {
   timer.unref();
 }
 
+async function runScheduledTasks() {
+  const reminder = await sendReminder({ manual: false });
+  sendWithdrawalAvailabilityNotice();
+  return { reminder };
+}
+
 module.exports = {
   addNotification, notifyAll, listFor, markRead, markAllRead,
-  sendReminder, stats, startScheduler, luandaNow, sendWithdrawalAvailabilityNotice, sendTestEmail,
+  sendReminder, stats, startScheduler, runScheduledTasks, luandaNow, sendWithdrawalAvailabilityNotice, sendTestEmail,
 };

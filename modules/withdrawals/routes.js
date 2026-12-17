@@ -168,7 +168,11 @@ module.exports = function registerWithdrawalRoutes(app) {
       });
       if (result.mock) {
         const callback = { reference_id: item.cashoutReference, id: item.wipayId, amount: Number(item.amount).toFixed(2), status: 'accepted', status_reason: '2000' };
-        setTimeout(() => applyCashoutResult(callback), 1000).unref?.();
+        setTimeout(() => {
+          store.withRequest(() => applyCashoutResult(callback)).catch((error) => {
+            console.error('[levantamentos] falha no callback simulado:', error.message);
+          });
+        }, 1000).unref?.();
       }
     }
 

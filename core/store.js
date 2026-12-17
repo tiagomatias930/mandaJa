@@ -2,16 +2,21 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { createRequire } = require('node:module');
+const { AsyncLocalStorage } = require('node:async_hooks');
 const config = require('./config');
 const { hashPassword } = require('./auth');
 const { WITHDRAWAL_METHODS, DEFAULT_WITHDRAWAL_METHOD } = require('./constants');
 
 const DATA_FILE = config.dataFile;
+const requestStorage = new AsyncLocalStorage();
+const useDatabase = Boolean(config.databaseUrl);
+const runtimeRequire = createRequire(__filename);
+let sqlClient;
 
 function endOfThisMonth() {
   const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0))
-    .toISOString().slice(0, 10);
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
 }
 
 function defaultReminder() {
@@ -27,13 +32,7 @@ function defaultReminder() {
 
 function initialState() {
   return {
-    users: [],
-    deposits: [],
-    goals: [],
-    withdrawals: [],
-    pushSubscriptions: [],
-    notifications: [],
-    notificationLog: [],
+    users: [], deposits: [], goals: [], withdrawals: [], pushSubscriptions: [], notifications: [], notificationLog: [],
     settings: {
       depositDayOfMonth: 1,
       withdrawalDate: endOfThisMonth(),
@@ -47,53 +46,166 @@ function initialState() {
   };
 }
 
-let state;
-try {
-  state = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-  state.meta = state.meta || { seeded: true, version: 3 };
-  state.meta.version = 3;
-  state.settings = state.settings || initialState().settings;
-  state.settings.withdrawalAvailabilityNoticeSentFor = state.settings.withdrawalAvailabilityNoticeSentFor || null;
-  // Migração de bases criadas antes das notificações.
-  state.notifications = state.notifications || [];
-  state.goals = state.goals || [];
-  state.withdrawals = state.withdrawals || [];
-  state.pushSubscriptions = state.pushSubscriptions || [];
-  state.notificationLog = state.notificationLog || [];
-  state.settings.reminder = { ...defaultReminder(), ...(state.settings.reminder || {}) };
-  state.settings.depositDayOfMonth = Number(state.settings.depositDayOfMonth || state.settings.reminder.dayOfMonth || 1);
-  state.settings.reminder.dayOfMonth = state.settings.depositDayOfMonth;
-  if (!WITHDRAWAL_METHODS.includes(state.settings.withdrawalMethod)) {
-    state.settings.withdrawalMethod = DEFAULT_WITHDRAWAL_METHOD;
+function normalizeState(input) {
+  const defaults = initialState();
+  const next = { ...defaults, ...(input || {}) };
+  next.settings = { ...defaults.settings, ...(input?.settings || {}) };
+  next.settings.reminder = { ...defaultReminder(), ...(input?.settings?.reminder || {}) };
+  next.settings.depositDayOfMonth = Number(next.settings.depositDayOfMonth || next.settings.reminder.dayOfMonth || 1);
+  next.settings.reminder.dayOfMonth = next.settings.depositDayOfMonth;
+  next.settings.withdrawalAvailabilityNoticeSentFor = next.settings.withdrawalAvailabilityNoticeSentFor || null;
+  next.meta = { ...defaults.meta, ...(input?.meta || {}), version: 3 };
+  for (const key of ['users', 'deposits', 'goals', 'withdrawals', 'pushSubscriptions', 'notifications', 'notificationLog']) {
+    if (!Array.isArray(next[key])) next[key] = [];
   }
-  state.users.forEach((u) => {
-    u.preferences = u.preferences || { email: true, inApp: true };
-  });
-} catch {
-  state = initialState();
+  if (!WITHDRAWAL_METHODS.includes(next.settings.withdrawalMethod)) next.settings.withdrawalMethod = DEFAULT_WITHDRAWAL_METHOD;
+  next.users.forEach((user) => { user.preferences = user.preferences || { email: true, inApp: true }; });
+  return next;
 }
 
+let localState = initialState();
+if (!useDatabase) {
+  try {
+    localState = normalizeState(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')));
+  } catch { localState = initialState(); }
+}
+
+function currentContext() { return requestStorage.getStore(); }
+function currentState() { return currentContext()?.state || localState; }
+
 function save() {
+  if (useDatabase) {
+    const context = currentContext();
+    if (!context) throw new Error('A gravação Supabase precisa ocorrer dentro de uma operação transaccional.');
+    context.dirty = true;
+    return;
+  }
   fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
   const tmp = `${DATA_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8');
+  fs.writeFileSync(tmp, JSON.stringify(localState, null, 2), 'utf8');
   fs.renameSync(tmp, DATA_FILE);
 }
 
+function createSqlClient() {
+  if (!sqlClient) {
+    const postgres = runtimeRequire('postgres');
+    sqlClient = postgres(config.databaseUrl, {
+      max: 1,
+      prepare: false,
+      connect_timeout: 15,
+      idle_timeout: 20,
+      ssl: 'require',
+    });
+  }
+  return sqlClient;
+}
+
+async function readRemoteState(tx) {
+  const metaRows = await tx`select data from public.app_meta where id = 1`;
+  if (!metaRows.length) return initialState();
+  const [users, deposits, goals, withdrawals, pushSubscriptions, notifications, notificationLog, settings] = await Promise.all([
+    tx`select data from public.app_users order by id`,
+    tx`select data from public.deposits order by id`,
+    tx`select data from public.goals order by id`,
+    tx`select data from public.withdrawals order by id`,
+    tx`select data from public.push_subscriptions order by id`,
+    tx`select data from public.notifications order by created_at, id`,
+    tx`select data from public.notification_log order by created_at desc, id`,
+    tx`select data from public.app_settings where id = 1`,
+  ]);
+  return normalizeState({
+    users: users.map((row) => row.data),
+    deposits: deposits.map((row) => row.data),
+    goals: goals.map((row) => row.data),
+    withdrawals: withdrawals.map((row) => row.data),
+    pushSubscriptions: pushSubscriptions.map((row) => row.data),
+    notifications: notifications.map((row) => row.data),
+    notificationLog: notificationLog.map((row) => row.data),
+    settings: settings[0]?.data || initialState().settings,
+    meta: metaRows[0].data,
+  });
+}
+
+async function persistRemoteState(tx, snapshot) {
+  await tx`delete from public.notifications`;
+  await tx`delete from public.deposits`;
+  await tx`delete from public.withdrawals`;
+  await tx`delete from public.goals`;
+  await tx`delete from public.push_subscriptions`;
+  await tx`delete from public.notification_log`;
+  await tx`delete from public.app_settings`;
+  await tx`delete from public.app_users`;
+  await tx`delete from public.app_meta`;
+
+  for (const user of snapshot.users) {
+    await tx`insert into public.app_users (id, email, phone, role, data) values (${user.id}, ${user.email}, ${user.phone || ''}, ${user.role}, ${tx.json(user)})`;
+  }
+  for (const goal of snapshot.goals) {
+    await tx`insert into public.goals (id, user_id, data) values (${goal.id}, ${goal.userId}, ${tx.json(goal)})`;
+  }
+  for (const deposit of snapshot.deposits) {
+    await tx`insert into public.deposits (id, user_id, reference_id, wipay_id, status, data) values (${deposit.id}, ${deposit.userId}, ${deposit.referenceId}, ${deposit.wipayId || null}, ${deposit.status}, ${tx.json(deposit)})`;
+  }
+  for (const withdrawal of snapshot.withdrawals) {
+    await tx`insert into public.withdrawals (id, user_id, cashout_reference, wipay_id, status, data) values (${withdrawal.id}, ${withdrawal.userId}, ${withdrawal.cashoutReference || null}, ${withdrawal.wipayId || null}, ${withdrawal.status}, ${tx.json(withdrawal)})`;
+  }
+  for (const subscription of snapshot.pushSubscriptions) {
+    await tx`insert into public.push_subscriptions (id, user_id, endpoint, data) values (${subscription.id}, ${subscription.userId}, ${subscription.subscription.endpoint}, ${tx.json(subscription)})`;
+  }
+  for (const notification of snapshot.notifications) {
+    await tx`insert into public.notifications (id, user_id, created_at, data) values (${notification.id}, ${notification.userId}, ${notification.createdAt}, ${tx.json(notification)})`;
+  }
+  for (const log of snapshot.notificationLog) {
+    await tx`insert into public.notification_log (id, created_at, data) values (${log.id}, ${log.at || new Date().toISOString()}, ${tx.json(log)})`;
+  }
+  await tx`insert into public.app_settings (id, data) values (1, ${tx.json(snapshot.settings)})`;
+  await tx`insert into public.app_meta (id, data) values (1, ${tx.json(snapshot.meta)})`;
+}
+
+async function withRequest(operation) {
+  if (!useDatabase) return operation();
+  const sql = createSqlClient();
+  return sql.begin(async (tx) => {
+    // Serializes full-state read/modify/write across serverless instances.
+    await tx`select pg_advisory_xact_lock(7271843201)`;
+    let snapshot = await readRemoteState(tx);
+    const context = { state: snapshot, tx, dirty: false };
+    return requestStorage.run(context, async () => {
+      if (!snapshot.meta.seeded) seed();
+      const result = await operation();
+      if (context.dirty) await persistRemoteState(tx, context.state);
+      return result;
+    });
+  });
+}
+
+async function importSnapshot(snapshot, { overwrite = false } = {}) {
+  if (!useDatabase) throw new Error('Defina DATABASE_URL para importar dados para a Supabase.');
+  const sql = createSqlClient();
+  const normalized = normalizeState(snapshot);
+  normalized.meta.seeded = true;
+  return sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(7271843201)`;
+    const counts = await tx`select
+      (select count(*)::int from public.app_users) as users,
+      (select count(*)::int from public.deposits) as deposits,
+      (select count(*)::int from public.withdrawals) as withdrawals`;
+    if (!overwrite && Object.values(counts[0]).some((count) => Number(count) > 0)) {
+      throw new Error('A Supabase já contém dados. A importação foi interrompida; use --overwrite apenas se pretende substituir tudo.');
+    }
+    await persistRemoteState(tx, normalized);
+    return { users: normalized.users.length, deposits: normalized.deposits.length, withdrawals: normalized.withdrawals.length };
+  });
+}
+
 function seed() {
+  const state = currentState();
   if (state.meta.seeded) return;
   const now = new Date().toISOString();
-
   state.users.push({
-    id: 'usr_admin',
-    name: config.admin.name,
-    email: config.admin.email.toLowerCase(),
-    phone: '900000000',
-    password: hashPassword(config.admin.password),
-    role: 'admin',
-    blocked: false,
-    preferences: { email: true, inApp: true },
-    createdAt: now,
+    id: 'usr_admin', name: config.admin.name, email: config.admin.email.toLowerCase(), phone: '900000000',
+    password: hashPassword(config.admin.password), role: 'admin', blocked: false,
+    preferences: { email: true, inApp: true }, createdAt: now,
   });
 
   if (config.seedDemo) {
@@ -102,58 +214,41 @@ function seed() {
       { name: 'Miguel Bunga', email: 'miguel@exemplo.ao', phone: '923000002', amount: 27500 },
       { name: 'Carla José', email: 'carla@exemplo.ao', phone: '923000003', amount: 12000 },
     ];
-    demoUsers.forEach((u, i) => {
-      const userId = `usr_demo_${i + 1}`;
+    demoUsers.forEach((user, index) => {
+      const userId = `usr_demo_${index + 1}`;
       state.users.push({
-        id: userId,
-        name: u.name,
-        email: u.email,
-        phone: u.phone,
-        password: hashPassword('senha123'),
-        role: 'user',
-        blocked: false,
-        preferences: { email: true, inApp: true },
-        createdAt: now,
+        id: userId, name: user.name, email: user.email, phone: user.phone,
+        password: hashPassword('senha123'), role: 'user', blocked: false,
+        preferences: { email: true, inApp: true }, createdAt: now,
       });
-      const when = new Date(Date.now() - (i + 1) * 3 * 24 * 3600 * 1000).toISOString();
+      const when = new Date(Date.now() - (index + 1) * 3 * 24 * 3600 * 1000).toISOString();
       state.deposits.push({
-        id: `dep_demo_${i + 1}`,
-        referenceId: `MDJ-DEMO-${i + 1}`,
-        userId,
-        amount: String(u.amount),
-        currency: 'aoa',
-        customer: u.phone,
-        status: 'accepted',
-        statusReason: '2000',
-        statusDatetime: when,
-        processor: 'sandbox',
-        wipayId: `demo-${i + 1}`,
-        createdAt: when,
+        id: `dep_demo_${index + 1}`, referenceId: `MDJ-DEMO-${index + 1}`, userId,
+        amount: String(user.amount), currency: 'aoa', customer: user.phone, status: 'accepted',
+        statusReason: '2000', statusDatetime: when, processor: 'sandbox', wipayId: `demo-${index + 1}`, createdAt: when,
       });
       state.notifications.push({
-        id: `not_demo_${i + 1}`,
-        userId,
-        title: 'Depósito confirmado',
-        body: `${u.amount.toLocaleString('pt-PT')} AOA creditados na sua poupança.`,
-        type: 'deposit',
-        data: { referenceId: `MDJ-DEMO-${i + 1}` },
-        read: i !== 0,
-        createdAt: when,
+        id: `not_demo_${index + 1}`, userId, title: 'Depósito confirmado',
+        body: `${user.amount.toLocaleString('pt-PT')} AOA creditados na sua poupança.`,
+        type: 'deposit', data: { referenceId: `MDJ-DEMO-${index + 1}` }, read: index !== 0, createdAt: when,
       });
     });
   }
-
   state.meta.seeded = true;
   save();
 }
 
-seed();
+if (!useDatabase) seed();
 
 module.exports = {
-  get state() { return state; },
+  get state() { return currentState(); },
+  get databaseEnabled() { return useDatabase; },
   save,
+  withRequest,
+  importSnapshot,
   reset() {
-    state = initialState();
+    if (useDatabase) throw new Error('Não é permitido repor a base remota através de store.reset().');
+    localState = initialState();
     seed();
   },
 };

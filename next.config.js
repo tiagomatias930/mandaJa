@@ -2,6 +2,7 @@
 const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  serverExternalPackages: ['postgres'],
   async rewrites() {
     const apiBaseUrl = process.env.API_BASE_URL?.replace(/\/+$/, '');
     if (!apiBaseUrl) return [];

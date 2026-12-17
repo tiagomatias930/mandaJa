@@ -16,6 +16,7 @@ PWA de carteira digital para depósitos mensais de poupança em **kwanza (AOA)**
 ### Painel administrativo (web em `/admin/`)
 - KPIs: total poupado, depósitos confirmados/pendentes/recusados, utilizadores activos/bloqueados, taxa de conversão e volume do mês.
 - Definir a **data de levantamento**, apresentada a todos os utilizadores. Os pagamentos de levantamento são enviados pela WiPay para IBAN angolano.
+- Definir o **dia mensal do depósito** e a data de levantamento para todos os utilizadores.
 - **Bloquear/desbloquear** utilizadores individualmente e suspensão global de acesso.
 - Tabelas de utilizadores e de todas as transacções.
 - **Lembretes mensais**: definir o dia e a hora (Africa/Luanda) em que o app envia e-mail e aviso na app para o utilizador fazer o depósito. Envio manual de teste e histórico de envios. E-mails entregues via **Resend**.
@@ -29,7 +30,7 @@ PWA de carteira digital para depósitos mensais de poupança em **kwanza (AOA)**
 
 ## Como arrancar
 
-Requer **Node.js 20.9+** e dependências npm. A aplicação usa Next.js no frontend e mantém a API privada num servidor Node interno.
+Requer **Node.js 20.9+** e dependências npm. A app usa Next.js no frontend e na API; localmente, `next-server.js` mantém compatibilidade com o servidor Node actual.
 
 ```bash
 npm install
@@ -129,7 +130,12 @@ public/                   PWA, service worker, estilos e ícones
 admin/                    painel administrativo web
 next-server.js            servidor Next.js com encaminhamento para a API privada
 scripts/                  gerar ícones, reiniciar dados, teste de fumo
+supabase/migrations/       esquema PostgreSQL versionado
 ```
+
+## Supabase e Vercel
+
+O backend suporta PostgreSQL Supabase através de `DATABASE_URL` ou `POSTGRES_URL`; localmente, sem estas variáveis, continua a usar `data/db.json`. Aplique o esquema, faça uma cópia do JSON e importe os dados com `npm run db:import -- ./data/db.json`. O importador recusa substituir registos existentes, excepto com `--overwrite`. Leia [VERCEL.md](./VERCEL.md) para os passos e configuração completos. Não exponha credenciais da base de dados no frontend.
 
 ## Comandos úteis
 
@@ -147,5 +153,5 @@ node scripts/notification-test.js # notificações, perfil e lembretes
 
 - Sirva sempre por **HTTPS** (obrigatório para PWA e para a WiPay).
 - Troque `JWT_SECRET`, a palavra-passe do administrador e desactive os dados de demonstração (`SEED_DEMO=false`).
-- O `data/db.json` é adequado para arranque/protótipo; para produção multithread ou múltiplas instâncias, substitua `core/store.js` por uma base de dados transaccional.
+- `data/db.json` continua adequado para desenvolvimento local; em produção Vercel configure Supabase PostgreSQL e siga `VERCEL.md`.
 - Nunca exponha `.env` nem o `client_secret` ao frontend.

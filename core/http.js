@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { URL } = require('node:url');
 const { HttpError } = require('./auth');
+const store = require('./store');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -78,6 +79,35 @@ function createApp({ publicDir, adminDir }) {
     patch: (p, h, o) => register('PATCH', p, h, o),
     delete: (p, h, o) => register('DELETE', p, h, o),
 
+    async dispatch(req, requestUrl, body = {}, rawBody = '') {
+      const url = requestUrl instanceof URL ? requestUrl : new URL(requestUrl, `http://${req.headers.host || 'localhost'}`);
+      const pathname = decodeURIComponent(url.pathname);
+      return store.withRequest(async () => {
+        try {
+          const matched = routes.find((route) => route.method === req.method && route.regex.test(pathname));
+          if (!matched) throw new HttpError(404, 'Endpoint não encontrado.', 'NOT_FOUND');
+          const captures = pathname.match(matched.regex).slice(1);
+          const params = {};
+          matched.keys.forEach((key, index) => { params[key] = decodeURIComponent(captures[index]); });
+          const query = Object.fromEntries(url.searchParams.entries());
+          const ctx = { req, res: null, params, query, body, rawBody, user: null };
+          const result = await matched.handler(ctx);
+          return {
+            status: (result && result.status) || 200,
+            body: result && Object.prototype.hasOwnProperty.call(result, 'body')
+              ? result.body : (result === undefined ? { ok: true } : result),
+          };
+        } catch (error) {
+          const status = error instanceof HttpError ? error.status : 500;
+          if (status === 500) console.error('[erro]', error);
+          return { status, body: { error: {
+            code: error instanceof HttpError ? error.code : 'INTERNAL_ERROR',
+            message: error.message || 'Erro interno.',
+          } } };
+        }
+      });
+    },
+
     listen(port) {
       const server = http.createServer(async (req, res) => {
         const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -108,18 +138,8 @@ function createApp({ publicDir, adminDir }) {
 
           const matched = routes.find((r) => r.method === req.method && r.regex.test(pathname));
           if (matched) {
-            const captures = pathname.match(matched.regex).slice(1);
-            const params = {};
-            matched.keys.forEach((key, i) => { params[key] = decodeURIComponent(captures[i]); });
-            const query = Object.fromEntries(url.searchParams.entries());
-            const ctx = { req, res, params, query, body, rawBody, user: null };
-            const result = await matched.handler(ctx);
-            if (!res.headersSent) {
-              const status = (result && result.status) || 200;
-              const payload = result && Object.prototype.hasOwnProperty.call(result, 'body')
-                ? result.body : (result === undefined ? { ok: true } : result);
-              sendJson(res, status, payload);
-            }
+            const result = await app.dispatch(req, url, body, rawBody);
+            if (!res.headersSent) sendJson(res, result.status, result.body);
             return;
           }
 

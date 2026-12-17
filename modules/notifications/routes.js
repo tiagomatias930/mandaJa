@@ -8,6 +8,17 @@ const { requireAdmin } = require('../../core/auth');
 const notifications = require('../../core/notifications');
 
 module.exports = function registerNotificationRoutes(app) {
+  app.get('/api/cron/notifications', async (ctx) => {
+    if (!config.cronSecret) throw new HttpError(503, 'CRON_SECRET não está configurado.', 'CRON_NOT_CONFIGURED');
+    const supplied = String(ctx.req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const expectedBytes = Buffer.from(config.cronSecret);
+    const suppliedBytes = Buffer.from(supplied);
+    if (suppliedBytes.length !== expectedBytes.length || !crypto.timingSafeEqual(suppliedBytes, expectedBytes)) {
+      throw new HttpError(401, 'Não autorizado.', 'UNAUTHORIZED');
+    }
+    return { body: await notifications.runScheduledTasks() };
+  });
+
   app.get('/api/push/public-key', async () => ({ body: { publicKey: config.push.publicKey || null } }));
   app.post('/api/admin/notifications/test-email', async (ctx) => {
     requireAdmin(ctx);
