@@ -139,11 +139,17 @@ function bindAmountInputs(root = document) {
 }
 
 function offlineSnapshotKey() {
-  if (!state.token) return null;
+  if (!state.token) {
+    const lastUserId = localStorage.getItem('mandaja_last_user_id');
+    return lastUserId ? `${OFFLINE_SNAPSHOT_PREFIX}${lastUserId}` : null;
+  }
   try {
     const payload = state.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const claims = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '=')));
-    if (!claims.sub || (claims.exp && claims.exp <= Math.floor(Date.now() / 1000))) return null;
+    if (!claims.sub || (claims.exp && claims.exp <= Math.floor(Date.now() / 1000))) {
+      const lastUserId = localStorage.getItem('mandaja_last_user_id');
+      return lastUserId ? `${OFFLINE_SNAPSHOT_PREFIX}${lastUserId}` : null;
+    }
     return `${OFFLINE_SNAPSHOT_PREFIX}${claims.sub}`;
   } catch { return null; }
 }
@@ -161,6 +167,7 @@ function saveOfflineSnapshot() {
   const key = state.me?.user?.id ? `${OFFLINE_SNAPSHOT_PREFIX}${state.me.user.id}` : null;
   if (!key) return;
   try {
+    localStorage.setItem('mandaja_last_user_id', state.me.user.id);
     localStorage.setItem(key, JSON.stringify({
       me: state.me,
       deposits: state.deposits,
@@ -263,6 +270,12 @@ async function api(path, options = {}) {
 
 async function resumeSession() {
   if (state.token) return loadMe();
+  if (!navigator.onLine) {
+    const snapshot = readOfflineSnapshot();
+    if (snapshot) restoreOfflineSnapshot(snapshot);
+    else showAuth('Ligue-se à internet para iniciar sessão pela primeira vez.');
+    return;
+  }
   loading(true);
   try {
     const response = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -271,7 +284,9 @@ async function resumeSession() {
     state.token = result.accessToken;
     await loadMe();
   } catch {
-    showAuth();
+    const snapshot = readOfflineSnapshot();
+    if (snapshot) restoreOfflineSnapshot(snapshot);
+    else showAuth();
   } finally {
     loading(false);
   }
