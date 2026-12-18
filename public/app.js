@@ -457,9 +457,13 @@ function showApp() {
   const scheduleForm = $('#schedule-form');
   if (scheduleForm && state.me) {
     const schedule = state.me.schedule;
-    const pendingTicket = (state.me.scheduleRequests || []).some((request) => request.status === 'pending');
-    scheduleForm.elements.depositDayOfMonth.value = String(schedule?.depositDayOfMonth || state.me.depositSchedule?.dayOfMonth || 1);
-    scheduleForm.elements.withdrawalDate.value = schedule?.withdrawalDate || state.me.withdrawal?.date || '';
+    const pendingRequest = (state.me.scheduleRequests || []).findLast
+      ? state.me.scheduleRequests.findLast((request) => request.status === 'pending')
+      : [...(state.me.scheduleRequests || [])].reverse().find((request) => request.status === 'pending');
+    const pendingTicket = Boolean(pendingRequest);
+    const visibleSchedule = pendingRequest?.proposed || schedule;
+    scheduleForm.elements.depositDayOfMonth.value = String(visibleSchedule?.depositDayOfMonth || state.me.depositSchedule?.dayOfMonth || 1);
+    scheduleForm.elements.withdrawalDate.value = visibleSchedule?.withdrawalDate || state.me.withdrawal?.date || '';
     $('#schedule-save').textContent = pendingTicket ? 'Pedido enviado para análise' : schedule ? 'Pedir alteração do calendário' : 'Guardar calendário';
     $('#schedule-save').disabled = pendingTicket;
     scheduleForm.querySelectorAll('select, input').forEach((field) => { field.disabled = pendingTicket; });

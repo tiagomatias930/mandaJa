@@ -37,6 +37,7 @@ body {
 }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
 .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .spin { animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -355,6 +356,8 @@ button { cursor: pointer; }
 .push-panel { margin-top: 14px; padding: 16px; }
 .schedule-panel { display: grid; gap: 13px; }
 .schedule-panel .field-label { margin: 0; }
+.schedule-panel #schedule-save:disabled { opacity: 1; color: #75819a; background: #e1e6ef; border-color: #e1e6ef; box-shadow: none; cursor: not-allowed; }
+:root[data-theme="dark"] .schedule-panel #schedule-save:disabled { color: #9ba8c0; background: #2a354a; border-color: #2a354a; }
 .schedule-intro { margin: 0 0 2px; line-height: 1.5; }
 .schedule-panel input[type=date] { width: 100%; min-height: 48px; padding: 11px 13px; border: 1px solid #dfe7f5; border-radius: 13px; color: var(--ink); background: #f9fbff; font: inherit; }
 .schedule-panel input[type=date]:focus { outline: 0; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(47,107,255,.1); }
