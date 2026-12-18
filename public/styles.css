@@ -180,6 +180,7 @@ button { cursor: pointer; }
 
 /* ---------------- Cartões e listas ---------------- */
 .countdown-card { display: flex; align-items: center; gap: 14px; background: var(--card); border-radius: 18px; padding: 16px; box-shadow: var(--shadow); }
+.countdown-card + .countdown-card { margin-top: 12px; }
 .countdown-icon { width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(135deg, #eaf1ff, #dff4fb); color: var(--blue); display: grid; place-items: center; }
 .countdown-body { flex: 1; }
 .countdown-body p { margin: 0; font-size: 11px; color: var(--muted); font-weight: 600; }
