@@ -107,6 +107,15 @@ module.exports = function registerAdminRoutes(app) {
     ticket.reviewNote = String(ctx.body.note || '').trim().slice(0, 300);
     if (status === 'approved') user.schedule = { ...ticket.proposed, setAt: ticket.reviewedAt };
     store.save();
+    const approved = status === 'approved';
+    notifications.addNotification(user.id, {
+      title: approved ? 'Pedido de calendário aprovado' : 'Pedido de calendário recusado',
+      body: approved
+        ? `O seu calendário foi actualizado: depósito no dia ${ticket.proposed.depositDayOfMonth} e levantamento a ${ticket.proposed.withdrawalDate}.`
+        : `O seu pedido de alteração do calendário foi recusado.${ticket.reviewNote ? ` Motivo: ${ticket.reviewNote}` : ''}`,
+      type: 'system',
+      data: { ticketId: ticket.id, decision: status },
+    });
     return { body: { ticket } };
   });
 
