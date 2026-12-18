@@ -4,6 +4,14 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const TOKEN_KEY = 'mandaja_token';
 const OFFLINE_SNAPSHOT_PREFIX = 'mandaja_offline_snapshot:';
+const THEME_KEY = 'mandaja_theme';
+function applyTheme(theme) {
+  const value = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = value;
+  const selector = document.querySelector('#theme-select');
+  if (selector) selector.value = value;
+}
+applyTheme(localStorage.getItem(THEME_KEY));
 
 const state = {
   token: localStorage.getItem(TOKEN_KEY),
@@ -772,6 +780,10 @@ function bind() {
   });
 
   $('[data-edit="profile"]').addEventListener('click', () => openModal('profile'));
+  $('#theme-select')?.addEventListener('change', (event) => {
+    localStorage.setItem(THEME_KEY, event.target.value);
+    applyTheme(event.target.value);
+  });
   $('#change-password-btn').addEventListener('click', () => openModal('password'));
   $('#modal-close').addEventListener('click', closeModal);
   $('#modal').addEventListener('click', (event) => { if (event.target.id === 'modal') closeModal(); });
