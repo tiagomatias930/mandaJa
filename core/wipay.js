@@ -38,12 +38,16 @@ async function getToken(scope) {
   return data.access_token;
 }
 
+function isConfigured() {
+  return Boolean(config.wipay.clientId && config.wipay.clientSecret);
+}
+
 /**
  * Cria um pedido de pagamento. Devolve a URL do checkout alojado pela WiPay.
  * A resposta real é 303 com o header `location` — por isso os redirects
  * têm de estar desligados (redirect: 'manual').
  */
-async function createPayment({ amount, referenceId, customer, successUrl, failureUrl }) {
+async function createPayment({ amount, referenceId, customer, successUrl, failureUrl, callbackUrl }) {
   const token = await getToken('payment');
   const response = await fetch(`${config.wipay.baseUrl}/v1/hosts/payments`, {
     method: 'POST',
@@ -60,14 +64,18 @@ async function createPayment({ amount, referenceId, customer, successUrl, failur
       reference_id: referenceId,
       success_url: successUrl,
       failure_url: failureUrl,
-      callback_url: `${config.publicUrl}/api/webhooks/wipay`,
+      callback_url: callbackUrl || `${config.publicUrl}/api/webhooks/wipay`,
     }),
   });
 
   if (response.status === 303 || (response.status >= 300 && response.status < 400)) {
     const location = response.headers.get('location');
     if (!location) throw new HttpError(502, 'A WiPay não devolveu o URL de pagamento.', 'WIPAY_NO_LOCATION');
-    return { checkoutUrl: location };
+    let wipayId = null;
+    try {
+      wipayId = new URL(location).searchParams.get('id') || null;
+    } catch { /* ignora URL malformada */ }
+    return { checkoutUrl: location, wipayId };
   }
 
   const detail = await response.text().catch(() => '');
@@ -125,18 +133,54 @@ async function createCashout({ amount, referenceId, iban }) {
   };
 }
 
+async function getPaymentStatus(wipayId) {
+  if (!wipayId || !isConfigured()) return null;
+  const token = await getToken('payment');
+  const response = await fetch(`${config.wipay.baseUrl}/v1/hosts/payments/${encodeURIComponent(wipayId)}`, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!response.ok) return null;
+  const data = await response.json().catch(() => null);
+  if (!data || typeof data !== 'object') return null;
+  const tx = Array.isArray(data.transactions) && data.transactions.length
+    ? data.transactions[data.transactions.length - 1]
+    : null;
+  return {
+    id: data.id || wipayId,
+    reference_id: data.reference_id || null,
+    status: data.status || tx?.status || null,
+    amount: data.amount || tx?.amount || null,
+    status_reason: data.status_reason || tx?.status_reason || null,
+    status_datetime: data.status_datetime || tx?.status_datetime || null,
+    processor: data.processor || tx?.processor || null,
+  };
+}
+
 /**
  * Verifica o cabeçalho `signature` do callback:
- * HexEncode(HMAC-SHA-256(signature access_token, raw HTTP body))
+ * HexEncode(HMAC-SHA-256(client_secret | signature access_token, raw HTTP body))
  */
 async function verifySignature(rawBody, signatureHeader) {
   if (!signatureHeader || typeof signatureHeader !== 'string') return false;
+  const received = Buffer.from(signatureHeader.trim().toLowerCase(), 'utf8');
+  const matches = (secret) => {
+    if (!secret) return false;
+    const expected = crypto.createHmac('sha256', secret).update(rawBody, 'utf8').digest('hex');
+    const expectedBuf = Buffer.from(expected.toLowerCase(), 'utf8');
+    return expectedBuf.length === received.length && crypto.timingSafeEqual(expectedBuf, received);
+  };
+
+  if (matches(config.wipay.clientSecret)) return true;
+  const cached = tokenCache.get('signature');
+  if (cached?.token && matches(cached.token)) return true;
 
   const token = await getToken('signature');
-  const expected = crypto.createHmac('sha256', token).update(rawBody, 'utf8').digest('hex');
-  const a = Buffer.from(expected.toLowerCase(), 'utf8');
-  const b = Buffer.from(signatureHeader.toLowerCase(), 'utf8');
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  return matches(token);
 }
 
-module.exports = { getToken, createPayment, createCashout, verifySignature };
+module.exports = { isConfigured, getToken, createPayment, getPaymentStatus, createCashout, verifySignature };

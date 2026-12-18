@@ -3,6 +3,8 @@
 const store = require('../store');
 const { HttpError, requireAdmin } = require('../auth');
 const notifications = require('../notifications');
+const wipay = require('../wipay');
+const { reconcilePendingDeposits } = require('../payments');
 const { daysUntil } = require('./user');
 const { publicUser } = require('./auth');
 const { availableBalance } = require('../withdrawals');
@@ -14,6 +16,7 @@ function balanceOf(userId) {
 module.exports = function registerAdminRoutes(app) {
   app.get('/api/admin/kpis', async (ctx) => {
     requireAdmin(ctx);
+    await reconcilePendingDeposits(store.state.deposits, wipay);
     const users = store.state.users.filter((u) => u.role === 'user');
     const deposits = store.state.deposits;
     const accepted = deposits.filter((d) => d.status === 'accepted');
@@ -132,6 +135,7 @@ module.exports = function registerAdminRoutes(app) {
 
   app.get('/api/admin/deposits', async (ctx) => {
     requireAdmin(ctx);
+    await reconcilePendingDeposits(store.state.deposits, wipay);
     return {
       body: {
         deposits: [...store.state.deposits]

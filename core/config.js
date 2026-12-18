@@ -15,13 +15,31 @@ if (fs.existsSync(envPath)) {
 }
 
 const port = Number(process.env.PORT || 3000);
-const publicUrl = (process.env.PUBLIC_URL || `http://localhost:${port}`).replace(/\/+$/, '');
+const explicitPublicUrl = (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
+const vercelUrl = (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || '').trim();
+const fallbackPublicUrl = vercelUrl ? `https://${vercelUrl}` : `http://localhost:${port}`;
+const publicUrl = explicitPublicUrl || fallbackPublicUrl;
 const wipayClientId = process.env.WIPAY_CLIENT_ID || '';
 const wipayClientSecret = process.env.WIPAY_CLIENT_SECRET || '';
+
+function resolvePublicUrl(req) {
+  if (explicitPublicUrl) return explicitPublicUrl;
+  const hostHeader = req?.headers?.['x-forwarded-host'] || req?.headers?.host;
+  if (hostHeader) {
+    const host = String(hostHeader).split(',')[0].trim();
+    const protoHeader = req?.headers?.['x-forwarded-proto'];
+    const proto = protoHeader
+      ? String(protoHeader).split(',')[0].trim()
+      : (host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https');
+    if (host) return `${proto}://${host}`.replace(/\/+$/, '');
+  }
+  return publicUrl;
+}
 
 module.exports = {
   port,
   publicUrl,
+  resolvePublicUrl,
   jwtSecret: process.env.JWT_SECRET || 'dev-secret-change-me',
   dataFile: path.join(__dirname, '..', 'data', 'db.json'),
   // Functions Vercel devem usar primeiro a ligação pooled/transaction mode.

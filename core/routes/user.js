@@ -5,6 +5,7 @@ const config = require('../config');
 const store = require('../store');
 const { HttpError, requireUser, verifyPassword, hashPassword } = require('../auth');
 const wipay = require('../wipay');
+const { reconcilePendingDeposits } = require('../payments');
 const notifications = require('../notifications');
 const { publicUser } = require('./auth');
 const { availableBalance, withdrawalDateFor, withdrawalAvailable } = require('../withdrawals');
@@ -27,6 +28,7 @@ function depositsOf(userId) {
 module.exports = function registerUserRoutes(app) {
   app.get('/api/me', async (ctx) => {
     requireUser(ctx);
+    await reconcilePendingDeposits(depositsOf(ctx.user.id), wipay);
     const deposits = depositsOf(ctx.user.id);
     const accepted = deposits.filter((d) => d.status === 'accepted');
     const balance = availableBalance(ctx.user.id);
@@ -71,6 +73,7 @@ module.exports = function registerUserRoutes(app) {
 
   app.get('/api/me/deposits', async (ctx) => {
     requireUser(ctx);
+    await reconcilePendingDeposits(depositsOf(ctx.user.id), wipay);
     return {
       body: {
         deposits: depositsOf(ctx.user.id).map((d) => ({
@@ -104,12 +107,14 @@ module.exports = function registerUserRoutes(app) {
     }
     const referenceId = `MDJ-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
-    const { checkoutUrl } = await wipay.createPayment({
+    const publicUrl = config.resolvePublicUrl(ctx.req);
+    const { checkoutUrl, wipayId } = await wipay.createPayment({
       amount,
       referenceId,
       customer: user.phone,
-      successUrl: `${config.publicUrl}/?deposit=success`,
-      failureUrl: `${config.publicUrl}/?deposit=failure`,
+      successUrl: `${publicUrl}/?deposit=success`,
+      failureUrl: `${publicUrl}/?deposit=failure`,
+      callbackUrl: `${publicUrl}/api/webhooks/wipay`,
     });
 
     store.state.deposits.push({
@@ -124,7 +129,7 @@ module.exports = function registerUserRoutes(app) {
       statusReason: null,
       statusDatetime: null,
       processor: null,
-      wipayId: null,
+      wipayId: wipayId || null,
       createdAt: new Date().toISOString(),
     });
     store.save();

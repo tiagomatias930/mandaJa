@@ -3,10 +3,18 @@
 const store = require('./store');
 const notifications = require('./notifications');
 
-function applyResult(payload) {
-  const referenceId = payload.reference_id || payload.referenceId;
-  const wipayId = payload.id;
-  const status = payload.status === 'accepted' ? 'accepted' : 'rejected';
+const TERMINAL_REJECTED_STATUSES = new Set(['rejected', 'failed', 'cancelled', 'canceled', 'expired']);
+const syncCooldown = new Map();
+
+function applyResult(rawPayload) {
+  const payload = rawPayload?.data && typeof rawPayload.data === 'object' ? rawPayload.data : rawPayload;
+  const referenceId = payload?.reference_id || payload?.referenceId;
+  const wipayId = payload?.id;
+  const rawStatus = String(payload?.status || '').toLowerCase();
+  if (rawStatus !== 'accepted' && !TERMINAL_REJECTED_STATUSES.has(rawStatus)) {
+    return { found: true, pending: true };
+  }
+  const status = rawStatus === 'accepted' ? 'accepted' : 'rejected';
 
   const deposit = store.state.deposits.find(
     (d) => (referenceId && d.referenceId === referenceId) || (wipayId && d.wipayId === wipayId),
@@ -17,8 +25,12 @@ function applyResult(payload) {
     return { found: false };
   }
 
-  // Idempotência: callbacks podem chegar várias vezes (retries da WiPay).
-  if (['accepted', 'rejected'].includes(deposit.status) && wipayId && deposit.wipayId === wipayId) {
+  // Idempotência: callbacks ou reconciliações podem chegar várias vezes.
+  if (['accepted', 'rejected'].includes(deposit.status)) {
+    if (wipayId && !deposit.wipayId) {
+      deposit.wipayId = wipayId;
+      store.save();
+    }
     return { found: true, duplicate: true, deposit };
   }
 
@@ -82,4 +94,28 @@ function applyCashoutResult(payload) {
   return { found: true, duplicate: false, withdrawal };
 }
 
-module.exports = { applyResult, applyCashoutResult };
+async function reconcilePendingDeposits(deposits, wipayClient, { limit = 5, cooldownMs = 10_000 } = {}) {
+  if (!wipayClient?.isConfigured?.() || typeof wipayClient.getPaymentStatus !== 'function') return 0;
+  const now = Date.now();
+  const candidates = deposits
+    .filter((d) => d.status === 'pending' && d.wipayId)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .filter((d) => now - (syncCooldown.get(d.id) || 0) >= cooldownMs)
+    .slice(0, limit);
+
+  let updated = 0;
+  for (const deposit of candidates) {
+    syncCooldown.set(deposit.id, now);
+    try {
+      const remote = await wipayClient.getPaymentStatus(deposit.wipayId);
+      if (!remote || !remote.status) continue;
+      const result = applyResult(remote);
+      if (result.found && !result.duplicate && !result.pending) updated++;
+    } catch (error) {
+      console.warn('[wipay] falha ao reconciliar depósito pendente', deposit.referenceId, error?.message || error);
+    }
+  }
+  return updated;
+}
+
+module.exports = { applyResult, applyCashoutResult, reconcilePendingDeposits };
