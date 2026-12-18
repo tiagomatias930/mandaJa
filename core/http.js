@@ -40,12 +40,13 @@ function readBody(req) {
   });
 }
 
-function sendJson(res, status, body) {
+function sendJson(res, status, body, headers = {}) {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(payload),
     'Cache-Control': 'no-store',
+    ...headers,
   });
   res.end(payload);
 }
@@ -134,6 +135,7 @@ function createApp({ publicDir, adminDir }) {
           const result = await matched.handler(ctx);
           return {
             status: (result && result.status) || 200,
+            headers: (result && result.headers) || undefined,
             body: result && Object.prototype.hasOwnProperty.call(result, 'body')
               ? result.body : (result === undefined ? { ok: true } : result),
           };
@@ -193,7 +195,7 @@ function createApp({ publicDir, adminDir }) {
           const matched = routes.find((r) => r.method === req.method && r.regex.test(pathname));
           if (matched) {
             const result = await app.dispatch(req, url, body, rawBody);
-            if (!res.headersSent) sendJson(res, result.status, result.body);
+            if (!res.headersSent) sendJson(res, result.status, result.body, result.headers);
             return;
           }
 

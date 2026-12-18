@@ -34,14 +34,20 @@ async function handle(request) {
     headers: Object.fromEntries(request.headers.entries()),
   };
   const result = await api.dispatch(req, request.url, body, rawBody);
+  const headers = new Headers({
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+  });
+  if (result.headers) {
+    for (const [key, value] of Object.entries(result.headers)) {
+      if (value !== undefined) headers.set(key, String(value));
+    }
+  }
   return Response.json(result.body, {
     status: result.status,
-    headers: {
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'SAMEORIGIN',
-      'Referrer-Policy': 'strict-origin-when-cross-origin',
-    },
+    headers,
   });
 }
 

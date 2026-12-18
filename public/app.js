@@ -235,6 +235,41 @@ function toast(message, type = '') {
   toast._t = setTimeout(() => { el.hidden = true; }, 4200);
 }
 
+function clearSessionState() {
+  const snapshotKey = state.me?.user?.id ? `${OFFLINE_SNAPSHOT_PREFIX}${state.me.user.id}` : null;
+  if (snapshotKey) localStorage.removeItem(snapshotKey);
+  state.token = null;
+  state.me = null;
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+let refreshPromise = null;
+async function refreshSessionToken() {
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = (async () => {
+    let response;
+    try {
+      response = await fetch('/api/auth/refresh', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      });
+    } catch {
+      throw Object.assign(new Error('Sem ligação ao servidor.'), { status: 0 });
+    }
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw Object.assign(new Error(result?.error?.message || 'Sessão expirada.'), { status: response.status });
+    }
+    const token = result.accessToken || result.token;
+    if (!token) throw Object.assign(new Error('Sessão expirada.'), { status: 401 });
+    state.token = token;
+    localStorage.setItem(TOKEN_KEY, token);
+    return token;
+  })().finally(() => { refreshPromise = null; });
+  return refreshPromise;
+}
+
 async function api(path, options = {}) {
   if (!navigator.onLine || state.offlineMode) {
     throw Object.assign(new Error('Sem ligação ao servidor. Esta ação precisa de internet.'), { status: 0 });
@@ -245,7 +280,12 @@ async function api(path, options = {}) {
 
   let response;
   try {
-    response = await fetch(path, { ...options, headers, body: options.body ? JSON.stringify(options.body) : undefined });
+    response = await fetch(path, {
+      ...options,
+      credentials: 'same-origin',
+      headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
   } catch {
     throw Object.assign(new Error('Sem ligação ao servidor.'), { status: 0 });
   }
@@ -254,13 +294,20 @@ async function api(path, options = {}) {
   try { data = await response.json(); } catch { /* resposta vazia */ }
 
   if (!response.ok) {
+    if (response.status === 401 && !options._retried && !path.startsWith('/api/auth/')) {
+      try {
+        await refreshSessionToken();
+        return api(path, { ...options, _retried: true });
+      } catch (refreshError) {
+        if (refreshError.status === 0 || refreshError.status >= 500) throw refreshError;
+      }
+    }
     const error = Object.assign(new Error(data?.error?.message || 'Não foi possível concluir a operação.'), {
       status: response.status,
       code: data?.error?.code,
     });
     if (response.status === 401) {
-      state.token = null;
-      localStorage.removeItem(TOKEN_KEY);
+      clearSessionState();
       showAuth();
     }
     throw error;
@@ -269,24 +316,26 @@ async function api(path, options = {}) {
 }
 
 async function resumeSession() {
-  if (state.token) return loadMe();
   if (!navigator.onLine) {
     const snapshot = readOfflineSnapshot();
     if (snapshot) restoreOfflineSnapshot(snapshot);
     else showAuth('Ligue-se à internet para iniciar sessão pela primeira vez.');
     return;
   }
+  if (state.token) return loadMe();
   loading(true);
   try {
-    const response = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.accessToken) throw new Error('Sessão expirada.');
-    state.token = result.accessToken;
+    await refreshSessionToken();
     await loadMe();
-  } catch {
-    const snapshot = readOfflineSnapshot();
-    if (snapshot) restoreOfflineSnapshot(snapshot);
-    else showAuth();
+  } catch (error) {
+    if (error.status === 0 || error.status >= 500) {
+      const snapshot = readOfflineSnapshot();
+      if (snapshot) restoreOfflineSnapshot(snapshot);
+      else showAuth(error.message);
+    } else {
+      clearSessionState();
+      showAuth();
+    }
   } finally {
     loading(false);
   }
@@ -340,7 +389,7 @@ async function submitAuth(form, kind) {
       return;
     }
     state.token = result.accessToken || result.token;
-    localStorage.removeItem(TOKEN_KEY);
+    localStorage.setItem(TOKEN_KEY, state.token);
     await loadMe();
   } catch (error) {
     if (kind === 'register' && error.code === 'OTP_EMAIL_FAILED') showEmailVerification(data.email);
@@ -353,8 +402,8 @@ async function submitAuth(form, kind) {
 }
 
 /* ---------------- Dados e renderização ---------------- */
-async function loadMe() {
-  loading(true);
+async function loadMe({ silent = false } = {}) {
+  if (!silent) loading(true);
   try {
     if (!navigator.onLine) {
       const snapshot = readOfflineSnapshot();
@@ -392,16 +441,55 @@ async function loadMe() {
     newNotifications.forEach(playNotificationSound);
     showApp();
   } catch (error) {
-    if (error.status !== 401) {
+    if (error.status === 0 || error.status >= 500) {
       const snapshot = readOfflineSnapshot();
       if (snapshot) restoreOfflineSnapshot(snapshot);
       else showAuth(error.message);
-    } else {
-      const snapshotKey = state.me?.user?.id ? `${OFFLINE_SNAPSHOT_PREFIX}${state.me.user.id}` : null;
-      if (snapshotKey) localStorage.removeItem(snapshotKey);
+    } else if (error.status !== 401) {
+      showAuth(error.message);
     }
   } finally {
-    loading(false);
+    if (!silent) loading(false);
+  }
+}
+
+let notificationSyncInFlight = false;
+async function syncNotifications() {
+  if (notificationSyncInFlight || document.hidden || !navigator.onLine || state.offlineMode || !state.me) return;
+  notificationSyncInFlight = true;
+  try {
+    const notifications = await api('/api/me/notifications');
+    const userId = state.me?.user?.id;
+    if (!userId) return;
+    const notificationStorageKey = `mandaja_notification_ids:${userId}`;
+    let previousIds = state.notifications.map((item) => item.id);
+    if (!state.notificationBaselineLoaded) {
+      try {
+        const savedIds = localStorage.getItem(notificationStorageKey);
+        if (savedIds) previousIds = JSON.parse(savedIds);
+      } catch { /* ignore */ }
+    }
+    const previousSet = new Set(Array.isArray(previousIds) ? previousIds : []);
+    const newNotifications = notifications.items.filter((item) => !previousSet.has(item.id));
+    const changed = newNotifications.length > 0
+      || notifications.unread !== state.unread
+      || notifications.items.length !== state.notifications.length;
+
+    if (!changed) return;
+
+    state.notifications = notifications.items;
+    state.unread = notifications.unread;
+    state.notificationBaselineLoaded = true;
+    localStorage.setItem(notificationStorageKey, JSON.stringify(notifications.items.map((item) => item.id)));
+    renderNotifications();
+    saveOfflineSnapshot();
+    newNotifications.forEach(playNotificationSound);
+
+    if (newNotifications.some((item) => item.type === 'deposit' || item.type === 'withdrawal')) {
+      loadMe({ silent: true });
+    }
+  } catch { /* silent background sync */ } finally {
+    notificationSyncInFlight = false;
   }
 }
 
@@ -732,7 +820,7 @@ function bind() {
         method: 'POST', body: { email: state.verificationEmail, code: form.elements.code.value },
       });
       state.token = result.accessToken || result.token;
-      localStorage.removeItem(TOKEN_KEY);
+      localStorage.setItem(TOKEN_KEY, state.token);
       await loadMe();
     } catch (error) {
       showAuthError(error.message);
@@ -793,6 +881,7 @@ function bind() {
     event.stopPropagation();
     const panel = $('#notification-panel');
     panel.hidden = !panel.hidden;
+    if (!panel.hidden) syncNotifications();
   });
   document.addEventListener('click', (event) => {
     const panel = $('#notification-panel');
@@ -873,28 +962,23 @@ function bind() {
 
   document.addEventListener('pointerdown', unlockNotificationSounds, { passive: true });
   navigator.serviceWorker?.addEventListener('message', (event) => {
-    if (event.data?.type === 'MANDAJA_PUSH_NOTIFICATION' && state.token && state.me) loadMe();
+    if (event.data?.type === 'MANDAJA_PUSH_NOTIFICATION' && state.me) syncNotifications();
   });
 
   $('#admin-link').addEventListener('click', () => { window.location.href = '/admin/'; });
   $('#logout-btn').addEventListener('click', () => {
-    if (state.me?.user?.id) localStorage.removeItem(`${OFFLINE_SNAPSHOT_PREFIX}${state.me.user.id}`);
-    state.token = null;
-    state.me = null;
-    localStorage.removeItem(TOKEN_KEY);
+    fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    clearSessionState();
     showAuth();
   });
 
-  // Actualiza quando o utilizador volta do checkout (nova aba / app).
+  // Actualiza notificações em segundo plano sem mostrar overlay de carregamento.
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && state.token && state.me) loadMe();
-  });
-  window.addEventListener('focus', () => {
-    if (state.token && state.me) loadMe();
+    if (!document.hidden && state.me) syncNotifications();
   });
   window.setInterval(() => {
-    if (!document.hidden && navigator.onLine && !state.offlineMode && state.token && state.me) loadMe();
-  }, 30_000);
+    if (!document.hidden && navigator.onLine && !state.offlineMode && state.me) syncNotifications();
+  }, 15_000);
 
   window.addEventListener('offline', () => {
     const snapshot = readOfflineSnapshot();
@@ -903,7 +987,8 @@ function bind() {
   });
   window.addEventListener('online', () => {
     setOfflineMode(false);
-    if (state.token) loadMe();
+    if (state.token || state.me) loadMe({ silent: true });
+    else resumeSession();
   });
 }
 

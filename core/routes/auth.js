@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const store = require('../store');
 const config = require('../config');
-const { hashPassword, verifyPassword, signToken, HttpError, requireUser } = require('../auth');
+const { hashPassword, verifyPassword, signToken, sessionCookieHeader, HttpError, requireUser } = require('../auth');
 const notifications = require('../notifications');
 const { normalizeAngolaIban, maskIban } = require('../withdrawals');
 
@@ -125,7 +125,8 @@ module.exports = function registerAuthRoutes(app) {
     return { status: 201, body: { requiresVerification: true, email: user.email, message: 'Enviámos um código de confirmação para o seu e-mail.' } };
   });
 
-  app.post('/api/auth/verify-email', async ({ body }) => {
+  app.post('/api/auth/verify-email', async (ctx) => {
+    const { body } = ctx;
     const email = String(body.email || '').trim().toLowerCase();
     const code = String(body.code || '').trim();
     if (!validEmail(email) || !/^\d{6}$/.test(code)) {
@@ -134,7 +135,11 @@ module.exports = function registerAuthRoutes(app) {
     const user = store.state.users.find((entry) => entry.email === email);
     if (!user) throw new HttpError(400, 'E-mail ou código inválido.', 'INVALID_OTP');
     if (user.emailVerified !== false) {
-      return { body: { token: signToken(user), user: publicUser(user) } };
+      const token = signToken(user);
+      return {
+        headers: { 'Set-Cookie': sessionCookieHeader(token, ctx.req) },
+        body: { token, accessToken: token, user: publicUser(user) },
+      };
     }
     if (!user.emailVerificationHash || !user.emailVerificationExpiresAt || Date.now() > Date.parse(user.emailVerificationExpiresAt)) {
       throw new HttpError(400, 'O código expirou. Peça um novo código.', 'OTP_EXPIRED');
@@ -158,7 +163,11 @@ module.exports = function registerAuthRoutes(app) {
     delete user.emailVerificationSentAt;
     delete user.emailVerificationSendTimes;
     store.save();
-    return { body: { token: signToken(user), user: publicUser(user) } };
+    const token = signToken(user);
+    return {
+      headers: { 'Set-Cookie': sessionCookieHeader(token, ctx.req) },
+      body: { token, accessToken: token, user: publicUser(user) },
+    };
   });
 
   app.post('/api/auth/resend-verification', async ({ body }) => {
@@ -172,7 +181,8 @@ module.exports = function registerAuthRoutes(app) {
     return { body: { sent: true } };
   });
 
-  app.post('/api/auth/login', async ({ body }) => {
+  app.post('/api/auth/login', async (ctx) => {
+    const { body } = ctx;
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
     const user = store.state.users.find((u) => u.email === email);
@@ -190,8 +200,26 @@ module.exports = function registerAuthRoutes(app) {
       throw new HttpError(423, 'O acesso está temporariamente suspenso.', 'ACCESS_SUSPENDED');
     }
 
-    return { body: { token: signToken(user), user: publicUser(user) } };
+    const token = signToken(user);
+    return {
+      headers: { 'Set-Cookie': sessionCookieHeader(token, ctx.req) },
+      body: { token, accessToken: token, user: publicUser(user) },
+    };
   });
+
+  app.post('/api/auth/refresh', async (ctx) => {
+    const user = requireUser(ctx);
+    const token = signToken(user);
+    return {
+      headers: { 'Set-Cookie': sessionCookieHeader(token, ctx.req) },
+      body: { token, accessToken: token, user: publicUser(user) },
+    };
+  });
+
+  app.post('/api/auth/logout', async (ctx) => ({
+    headers: { 'Set-Cookie': sessionCookieHeader('', ctx.req, 0) },
+    body: { ok: true },
+  }));
 
   app.get('/api/auth/me', async (ctx) => {
     requireUser(ctx);

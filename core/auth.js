@@ -53,10 +53,44 @@ function verifyToken(token) {
   }
 }
 
+const SESSION_COOKIE = 'mandaja_session';
+
+function parseCookies(cookieHeader) {
+  const cookies = {};
+  if (typeof cookieHeader !== 'string' || !cookieHeader) return cookies;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    try { cookies[key] = decodeURIComponent(val); } catch { cookies[key] = val; }
+  }
+  return cookies;
+}
+
+function isHttpsRequest(req) {
+  const proto = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  return proto === 'https' || config.publicUrl.startsWith('https://');
+}
+
+function sessionCookieHeader(token, req, maxAgeSeconds = 7 * 24 * 3600) {
+  const parts = [
+    `${SESSION_COOKIE}=${encodeURIComponent(token || '')}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}`,
+  ];
+  if (isHttpsRequest(req)) parts.push('Secure');
+  return parts.join('; ');
+}
+
 function tokenFromRequest(req) {
   const header = req.headers.authorization || '';
   const match = header.match(/^Bearer\s+(.+)$/i);
-  return match ? match[1].trim() : null;
+  if (match) return match[1].trim();
+  const cookies = parseCookies(req.headers.cookie);
+  return cookies[SESSION_COOKIE] || null;
 }
 
 class HttpError extends Error {
@@ -93,6 +127,7 @@ function requireAdmin(ctx) {
 }
 
 module.exports = {
+  SESSION_COOKIE, sessionCookieHeader,
   hashPassword, verifyPassword, signToken, verifyToken,
   tokenFromRequest, HttpError, requireUser, requireAdmin,
 };
