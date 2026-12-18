@@ -7,7 +7,7 @@ const { HttpError, requireUser, verifyPassword, hashPassword } = require('../aut
 const wipay = require('../wipay');
 const notifications = require('../notifications');
 const { publicUser } = require('./auth');
-const { availableBalance, withdrawalAvailable } = require('../withdrawals');
+const { availableBalance, withdrawalDateFor, withdrawalAvailable } = require('../withdrawals');
 
 function daysUntil(dateStr) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr))) return null;
@@ -30,7 +30,8 @@ module.exports = function registerUserRoutes(app) {
     const deposits = depositsOf(ctx.user.id);
     const accepted = deposits.filter((d) => d.status === 'accepted');
     const balance = availableBalance(ctx.user.id);
-    const days = daysUntil(store.state.settings.withdrawalDate);
+    const withdrawalDate = withdrawalDateFor(ctx.user.id);
+    const days = daysUntil(withdrawalDate);
 
     return {
       body: {
@@ -38,6 +39,8 @@ module.exports = function registerUserRoutes(app) {
         balance,
         currency: 'AOA',
         preferences: { ...(ctx.user.preferences || { email: true, inApp: true }) },
+        schedule: ctx.user.schedule || null,
+        scheduleRequests: ctx.user.scheduleRequests || [],
         depositSchedule: { dayOfMonth: store.state.settings.depositDayOfMonth || store.state.settings.reminder.dayOfMonth },
         unreadNotifications: notifications.listFor(ctx.user.id).unread,
         stats: {
@@ -46,10 +49,10 @@ module.exports = function registerUserRoutes(app) {
           lastDepositAt: accepted[0]?.statusDatetime || null,
         },
         withdrawal: {
-          date: store.state.settings.withdrawalDate,
+          date: withdrawalDate,
           method: 'Transferência bancária · WiPay',
           daysRemaining: days,
-          available: withdrawalAvailable() && balance > 0,
+          available: withdrawalAvailable(ctx.user.id) && balance > 0,
           balance,
           label: days === null ? 'A definir' : days > 0 ? `Faltam ${days} dias` : days === 0 ? 'É hoje!' : 'Disponível',
         },
@@ -178,10 +181,56 @@ module.exports = function registerUserRoutes(app) {
 
   app.put('/api/me/preferences', async (ctx) => {
     const user = requireUser(ctx);
+    // Older production records can have missing or partial preferences.
+    // Normalise them here before applying an individual setting.
+    user.preferences = {
+      email: true,
+      inApp: true,
+      ...(user.preferences && typeof user.preferences === 'object' ? user.preferences : {}),
+    };
     if (typeof ctx.body.email === 'boolean') user.preferences.email = ctx.body.email;
     if (typeof ctx.body.inApp === 'boolean') user.preferences.inApp = ctx.body.inApp;
     store.save();
     return { body: { preferences: { ...user.preferences } } };
+  });
+
+  app.get('/api/me/schedule', async (ctx) => {
+    const user = requireUser(ctx);
+    return { body: { schedule: user.schedule || null, requests: user.scheduleRequests || [] } };
+  });
+
+  app.put('/api/me/schedule', async (ctx) => {
+    const user = requireUser(ctx);
+    const depositDayOfMonth = Number(ctx.body.depositDayOfMonth);
+    const withdrawalDate = String(ctx.body.withdrawalDate || '');
+    if (!Number.isInteger(depositDayOfMonth) || depositDayOfMonth < 1 || depositDayOfMonth > 31) {
+      throw new HttpError(400, 'Escolha um dia de depósito entre 1 e 31.', 'INVALID_DEPOSIT_DAY');
+    }
+    const parsedWithdrawalDate = new Date(`${withdrawalDate}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(withdrawalDate) || Number.isNaN(parsedWithdrawalDate.getTime()) || parsedWithdrawalDate.toISOString().slice(0, 10) !== withdrawalDate) {
+      throw new HttpError(400, 'Escolha uma data de levantamento válida.', 'INVALID_WITHDRAWAL_DATE');
+    }
+    const proposed = { depositDayOfMonth, withdrawalDate };
+    if (!user.schedule) {
+      user.schedule = { ...proposed, setAt: new Date().toISOString() };
+      store.save();
+      return { body: { schedule: user.schedule, firstSet: true } };
+    }
+    user.scheduleRequests ||= [];
+    if (user.scheduleRequests.some((request) => request.status === 'pending')) {
+      throw new HttpError(409, 'Já existe um pedido de alteração à espera de análise.', 'SCHEDULE_REQUEST_PENDING');
+    }
+    const request = {
+      id: `ticket_${crypto.randomBytes(8).toString('hex')}`,
+      type: 'schedule_change',
+      userId: user.id,
+      proposed,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    user.scheduleRequests.push(request);
+    store.save();
+    return { status: 201, body: { request, firstSet: false } };
   });
 
   app.post('/api/me/password', async (ctx) => {

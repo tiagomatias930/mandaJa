@@ -83,6 +83,33 @@ module.exports = function registerAdminRoutes(app) {
     };
   });
 
+  app.get('/api/admin/schedule-tickets', async (ctx) => {
+    requireAdmin(ctx);
+    const tickets = store.state.users.flatMap((user) => (user.scheduleRequests || []).map((request) => ({
+      ...request,
+      userName: user.name,
+      userEmail: user.email,
+      currentSchedule: user.schedule || null,
+    }))).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return { body: { tickets } };
+  });
+
+  app.patch('/api/admin/schedule-tickets/:id', async (ctx) => {
+    requireAdmin(ctx);
+    const { status } = ctx.body;
+    if (!['approved', 'rejected'].includes(status)) throw new HttpError(400, 'Decisão inválida.', 'INVALID_TICKET_DECISION');
+    const user = store.state.users.find((item) => (item.scheduleRequests || []).some((ticket) => ticket.id === ctx.params.id));
+    const ticket = user?.scheduleRequests.find((item) => item.id === ctx.params.id);
+    if (!ticket) throw new HttpError(404, 'Pedido não encontrado.', 'TICKET_NOT_FOUND');
+    if (ticket.status !== 'pending') throw new HttpError(409, 'Este pedido já foi analisado.', 'TICKET_ALREADY_REVIEWED');
+    ticket.status = status;
+    ticket.reviewedAt = new Date().toISOString();
+    ticket.reviewNote = String(ctx.body.note || '').trim().slice(0, 300);
+    if (status === 'approved') user.schedule = { ...ticket.proposed, setAt: ticket.reviewedAt };
+    store.save();
+    return { body: { ticket } };
+  });
+
   app.patch('/api/admin/users/:id/block', async (ctx) => {
     const admin = requireAdmin(ctx);
     const user = store.state.users.find((u) => u.id === ctx.params.id);

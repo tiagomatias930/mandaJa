@@ -72,11 +72,12 @@ async function login(form) {
 
 async function loadAll() {
   try {
-    const [kpis, users, deposits, settings, notificationData, withdrawals] = await Promise.all([
+    const [kpis, users, deposits, settings, notificationData, withdrawals, scheduleTickets] = await Promise.all([
       api('/api/admin/kpis'), api('/api/admin/users'),
       api('/api/admin/deposits'), api('/api/admin/settings'),
       api('/api/admin/notifications'),
       api('/api/admin/withdrawals'),
+      api('/api/admin/schedule-tickets'),
     ]);
     renderKpis(kpis);
     renderWithdraw(kpis.withdrawal);
@@ -86,9 +87,32 @@ async function loadAll() {
     fillSettings(settings.settings);
     renderNotifications(notificationData);
     renderWithdrawals(withdrawals.withdrawals);
+    renderScheduleTickets(scheduleTickets.tickets);
   } catch (error) {
     if (error.status !== 401) toast(error.message, 'error');
   }
+}
+
+function renderScheduleTickets(tickets) {
+  const body = $('#tickets-body');
+  if (!body) return;
+  const day = (value) => value ? `Depósito: dia ${value.depositDayOfMonth} · Levantamento: ${dateFmt(value.withdrawalDate)}` : 'Não definido';
+  body.innerHTML = tickets.length ? tickets.map((ticket) => `<tr>
+    <td><strong>${esc(ticket.userName)}</strong><small>${esc(ticket.userEmail)}</small></td>
+    <td>${esc(day(ticket.currentSchedule))}</td><td>${esc(day(ticket.proposed))}</td>
+    <td><span class="badge ${ticket.status === 'pending' ? 'pending' : ticket.status === 'approved' ? 'accepted' : 'rejected'}">${ticket.status === 'pending' ? 'Pendente' : ticket.status === 'approved' ? 'Aprovado' : 'Recusado'}</span>${ticket.reviewNote ? `<small>${esc(ticket.reviewNote)}</small>` : ''}</td>
+    <td>${esc(dateFmt(ticket.createdAt))}</td><td>${ticket.status === 'pending' ? `<button class="btn small success" data-ticket="${esc(ticket.id)}" data-ticket-status="approved">Aprovar</button> <button class="btn small danger" data-ticket="${esc(ticket.id)}" data-ticket-status="rejected">Recusar</button>` : '—'}</td>
+  </tr>`).join('') : '<tr><td colspan="6" class="hint">Ainda não há tickets de calendário.</td></tr>';
+  $$('[data-ticket]').forEach((button) => button.addEventListener('click', async () => {
+    const status = button.dataset.ticketStatus;
+    const note = window.prompt(status === 'approved' ? 'Nota para o utilizador (opcional):' : 'Motivo da recusa:');
+    if (note === null) return;
+    try {
+      await api(`/api/admin/schedule-tickets/${encodeURIComponent(button.dataset.ticket)}`, { method: 'PATCH', body: { status, note } });
+      toast(status === 'approved' ? 'Calendário actualizado.' : 'Ticket recusado.', 'ok');
+      await loadAll();
+    } catch (error) { toast(error.message, 'error'); }
+  }));
 }
 
 function renderWithdrawals(items) {
@@ -216,6 +240,7 @@ function go(section) {
     users: ['Utilizadores', 'Gestão de contas e acessos — bloqueie ou desbloqueie o acesso à carteira.'],
     deposits: ['Depósitos', 'Todas as transacções registadas na plataforma.'],
     withdrawals: ['Pedidos de levantamento', 'Analise cada pedido e registe uma justificação para a decisão.'],
+    tickets: ['Tickets de calendário', 'Analise os pedidos de alteração dos calendários individuais.'],
     settings: ['Definições gerais', 'Configure o dia mensal do depósito e a data de levantamento para todos os utilizadores.'],
     notifications: ['Lembretes e notificações', 'Defina quando o app envia e-mail e avisos para o utilizador fazer o depósito mensal.'],
   };

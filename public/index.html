@@ -101,6 +101,10 @@
             <label>Número de telemóvel
               <span class="auth-input-wrap"><svg class="ic"><use href="#i-user"/></svg><input type="tel" name="phone" placeholder="923 000 000" inputmode="numeric" maxlength="9" required autocomplete="tel"></span>
             </label>
+            <label>IBAN para levantamentos
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="text" name="withdrawalIban" placeholder="AO06..." minlength="25" maxlength="34" required autocomplete="off" autocapitalize="characters"></span>
+              <small class="auth-hint">Usaremos este IBAN para enviar os seus levantamentos por transferência bancária via WiPay.</small>
+            </label>
             <label>Palavra-passe
               <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="password" name="password" placeholder="Pelo menos 6 caracteres" minlength="6" required autocomplete="new-password"></span>
             </label>
@@ -214,7 +218,7 @@
         <label class="field-label">Nome da meta<input name="name" required minlength="2" maxlength="80" placeholder="Ex.: Fundo de emergência"></label>
         <label class="field-label">Valor necessário (AOA)<input name="targetAmount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
         <label class="field-label">Valor por depósito (AOA)<input name="contributionAmount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
-        <label class="field-label">Periodicidade<select name="period"><option value="monthly">Mensal</option><option value="weekly">Semanal</option><option value="daily">Diária</option></select></label>
+        <label class="field-label">Periodicidade<select class="app-select" name="period"><option value="monthly">Mensal</option><option value="weekly">Semanal</option><option value="daily">Diária</option></select></label>
         <button class="btn primary wide" type="submit">Criar meta</button>
         <p class="fine-print">Os depósitos são feitos por si; a periodicidade é um plano, não uma cobrança automática.</p>
       </form>
@@ -226,8 +230,8 @@
       <div id="withdrawal-availability" class="panel withdrawal-notice"></div>
       <form id="withdrawal-form" class="panel deposit-panel">
         <label class="field-label">Valor a levantar (AOA)<input name="amount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
-        <label class="field-label">IBAN angolano<input name="iban" type="text" minlength="25" maxlength="34" placeholder="AO06 0000 0000 0000 0000 0000 1" required autocomplete="off" autocapitalize="characters"></label>
-        <p class="fine-print">A WiPay envia levantamentos para uma conta bancária com IBAN angolano. O pedido fica sujeito à aprovação do administrador; depois é processado pela WiPay.</p>
+        <label class="field-label">IBAN angolano (opcional para substituir o guardado)<input name="iban" type="text" minlength="25" maxlength="34" placeholder="AO06 0000 0000 0000 0000 0000 1" autocomplete="off" autocapitalize="characters"></label>
+        <p id="withdrawal-method-hint" class="fine-print">A WiPay envia levantamentos para uma conta bancária com IBAN angolano. O pedido fica sujeito à aprovação do administrador; depois é processado pela WiPay.</p>
         <button class="btn primary wide" type="submit">Pedir levantamento</button>
       </form>
       <div id="withdrawals-list" class="card-list"></div>
@@ -257,7 +261,7 @@
           <strong>WiPay · Multicaixa / Unitel Money</strong>
         </div>
         <label class="field-label" for="deposit-goal">Associar a uma meta (opcional)</label>
-        <select id="deposit-goal"><option value="">Poupança geral</option></select>
+        <select id="deposit-goal" class="app-select"><option value="">Poupança geral</option></select>
         <div class="info-row">
           <span>Telemóvel associado</span>
           <strong id="deposit-phone">—</strong>
@@ -338,6 +342,15 @@
         <p class="fine-print">As alterações são guardadas automaticamente.</p>
       </div>
 
+      <h3 class="group-title">Calendário</h3>
+      <form id="schedule-form" class="panel schedule-panel">
+        <p class="fine-print schedule-intro">Defina uma vez o seu dia de depósito e a data em que pretende levantar. Para alterar depois, envie um pedido à equipa.</p>
+        <label class="field-label">Dia mensal do depósito<select class="app-select" name="depositDayOfMonth" id="user-deposit-day" required></select></label>
+        <label class="field-label">Data pretendida para levantamento<input type="date" name="withdrawalDate" required></label>
+        <button class="btn secondary wide" type="submit" id="schedule-save">Guardar calendário</button>
+        <p id="schedule-status" class="fine-print" aria-live="polite"></p>
+      </form>
+
       <h3 class="group-title">Segurança</h3>
       <div class="panel profile-panel">
         <button type="button" class="profile-row" id="change-password-btn">
@@ -346,7 +359,7 @@
           <span class="row-arrow">›</span>
         </button>
       </div>
-      <div class="panel profile-panel"><button type="button" id="enable-push" class="btn secondary wide">Activar notificações push</button><p class="fine-print">Receba avisos mesmo com a aplicação fechada. É necessária a configuração VAPID no servidor.</p></div>
+      <div class="panel profile-panel push-panel"><button type="button" id="enable-push" class="btn secondary wide">Activar notificações push</button><p class="fine-print">Receba avisos mesmo com a aplicação fechada. É necessária a configuração VAPID no servidor.</p></div>
       <p class="legal-link"><a href="/legal">Política de privacidade e termos de utilização</a></p>
 
       <button id="admin-link" class="btn secondary wide" hidden>Abrir painel administrativo</button>

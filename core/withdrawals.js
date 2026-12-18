@@ -26,8 +26,16 @@ function luandaDate() {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-function withdrawalAvailable() {
-  return Boolean(store.state.settings.withdrawalDate) && luandaDate() >= store.state.settings.withdrawalDate;
+function withdrawalDateFor(userId) {
+  const globalDate = store.state.settings.withdrawalDate;
+  const userDate = userId ? store.state.users.find((user) => user.id === userId)?.schedule?.withdrawalDate : null;
+  const dates = [globalDate, userDate].filter(Boolean).sort();
+  return dates[dates.length - 1] || null;
+}
+
+function withdrawalAvailable(userId) {
+  const date = withdrawalDateFor(userId);
+  return Boolean(date) && luandaDate() >= date;
 }
 
 function normalizeAngolaIban(value) {
@@ -47,4 +55,4 @@ function maskIban(iban) {
   return normalized.length >= 8 ? `${normalized.slice(0, 4)} ••••••••••••••••• ${normalized.slice(-4)}` : '';
 }
 
-module.exports = { availableBalance, hasActiveWithdrawal, luandaDate, withdrawalAvailable, normalizeAngolaIban, maskIban };
+module.exports = { availableBalance, hasActiveWithdrawal, luandaDate, withdrawalDateFor, withdrawalAvailable, normalizeAngolaIban, maskIban };

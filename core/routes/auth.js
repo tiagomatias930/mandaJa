@@ -5,6 +5,7 @@ const store = require('../store');
 const config = require('../config');
 const { hashPassword, verifyPassword, signToken, HttpError, requireUser } = require('../auth');
 const notifications = require('../notifications');
+const { normalizeAngolaIban, maskIban } = require('../withdrawals');
 
 function publicUser(user) {
   return {
@@ -12,6 +13,7 @@ function publicUser(user) {
     name: user.name,
     email: user.email,
     phone: user.phone,
+    withdrawalMethod: user.withdrawalIban ? { type: 'bank_transfer', ibanMasked: maskIban(user.withdrawalIban) } : null,
     role: user.role,
     blocked: !!user.blocked,
     createdAt: user.createdAt,
@@ -78,6 +80,7 @@ module.exports = function registerAuthRoutes(app) {
     const name = String(body.name || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
     const phone = String(body.phone || '').trim();
+    const withdrawalIban = normalizeAngolaIban(body.withdrawalIban);
     const password = String(body.password || '');
 
     if (String(body.acceptTerms) !== 'true') {
@@ -87,12 +90,14 @@ module.exports = function registerAuthRoutes(app) {
     if (name.length < 2) throw new HttpError(400, 'Informe o seu nome.', 'INVALID_NAME');
     if (!validEmail(email)) throw new HttpError(400, 'Email inválido.', 'INVALID_EMAIL');
     if (!/^9\d{8}$/.test(phone)) throw new HttpError(400, 'O número deve ter 9 dígitos e começar por 9.', 'INVALID_PHONE');
+    if (!withdrawalIban) throw new HttpError(400, 'Indique um IBAN angolano válido para receber levantamentos.', 'INVALID_WITHDRAWAL_IBAN');
     if (password.length < 6) throw new HttpError(400, 'A palavra-passe deve ter pelo menos 6 caracteres.', 'INVALID_PASSWORD');
     if (!config.resend.apiKey) {
       throw new HttpError(503, 'A confirmação por e-mail ainda não está configurada. Contacte o suporte.', 'EMAIL_DELIVERY_NOT_CONFIGURED');
     }
     const existing = store.state.users.find((u) => u.email === email);
     if (existing && existing.emailVerified === false) {
+      existing.withdrawalIban = withdrawalIban;
       const limitMessage = tooManyOtpEmails(existing);
       if (limitMessage) throw new HttpError(429, limitMessage, 'OTP_RESEND_LIMIT');
       await sendOtp(existing);
@@ -105,6 +110,7 @@ module.exports = function registerAuthRoutes(app) {
     const user = {
       id: `usr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
       name, email, phone,
+      withdrawalIban,
       password: hashPassword(password),
       role: 'user',
       blocked: false,

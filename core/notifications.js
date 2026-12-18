@@ -212,16 +212,17 @@ async function sendReminder({ manual = false } = {}) {
 
   if (!manual) {
     if (!reminder.enabled) return { skipped: true, reason: 'Lembrete desactivado.' };
-    if (reminder.lastSentMonth === monthKey) return { skipped: true, reason: 'Já enviado este mês.' };
     const [hh, mm] = String(reminder.time || '09:00').split(':').map(Number);
-    const lastDay = new Date(Date.UTC(now.year, now.month, 0)).getUTCDate();
-    const configuredDay = Math.min(Number(reminder.dayOfMonth) || 1, lastDay);
-    if (now.day !== configuredDay) return { skipped: true, reason: 'Não é o dia configurado.' };
     if (now.hour < hh || (now.hour === hh && now.minute < mm)) return { skipped: true, reason: 'Ainda não é a hora configurada.' };
   }
 
-  const users = store.state.users.filter((u) => u.role === 'user' && !u.blocked &&
-    u.email && u.preferences?.email !== false);
+  const eligibleUsers = store.state.users.filter((u) => u.role === 'user' && !u.blocked && u.email && u.preferences?.email !== false);
+  const users = manual ? eligibleUsers : eligibleUsers.filter((user) => {
+    const lastDay = new Date(Date.UTC(now.year, now.month, 0)).getUTCDate();
+    const configuredDay = Math.min(Number(user.schedule?.depositDayOfMonth || reminder.dayOfMonth) || 1, lastDay);
+    return now.day === configuredDay && user.reminderLastSentMonth !== monthKey;
+  });
+  if (!manual && !users.length) return { skipped: true, reason: 'Hoje não há lembretes agendados.' };
   if (!config.resend.apiKey) {
     throw new HttpError(503, 'O envio de e-mails não está configurado no servidor.', 'EMAIL_DELIVERY_NOT_CONFIGURED');
   }
@@ -243,6 +244,8 @@ async function sendReminder({ manual = false } = {}) {
     }
     if (status !== 'failed') sent++;
 
+    if (!manual && status !== 'failed') user.reminderLastSentMonth = monthKey;
+
     if (status !== 'failed' && user.preferences?.inApp !== false) {
       addNotification(user.id, {
         title: subject,
@@ -263,10 +266,7 @@ async function sendReminder({ manual = false } = {}) {
   }
 
   if (users.length) store.save();
-  if (!manual && !failed) {
-    reminder.lastSentMonth = monthKey;
-    store.save();
-  }
+  if (!manual && sent) store.save();
 
   return {
     skipped: false, sent, failed,

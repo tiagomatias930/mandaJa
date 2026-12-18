@@ -69,7 +69,13 @@ function normalizeState(input) {
     item.data?.simulated !== true && item.data?.simulated !== 'true');
   next.notificationLog = next.notificationLog.filter((item) => item.status !== 'simulated');
   if (!WITHDRAWAL_METHODS.includes(next.settings.withdrawalMethod)) next.settings.withdrawalMethod = DEFAULT_WITHDRAWAL_METHOD;
-  next.users.forEach((user) => { user.preferences = user.preferences || { email: true, inApp: true }; });
+  next.users.forEach((user) => {
+    user.preferences = {
+      email: true,
+      inApp: true,
+      ...(user.preferences && typeof user.preferences === 'object' ? user.preferences : {}),
+    };
+  });
   return next;
 }
 

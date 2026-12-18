@@ -6,7 +6,7 @@ const wipay = require('../../core/wipay');
 const { HttpError, requireUser, requireAdmin } = require('../../core/auth');
 const notifications = require('../../core/notifications');
 const {
-  availableBalance, hasActiveWithdrawal, withdrawalAvailable, normalizeAngolaIban, maskIban,
+  availableBalance, hasActiveWithdrawal, withdrawalDateFor, withdrawalAvailable, normalizeAngolaIban, maskIban,
 } = require('../../core/withdrawals');
 
 function publicWithdrawal(item) {
@@ -28,8 +28,8 @@ module.exports = function registerWithdrawalRoutes(app) {
 
   app.post('/api/me/withdrawals', async (ctx) => {
     const user = requireUser(ctx);
-    if (!withdrawalAvailable()) {
-      throw new HttpError(403, `Os levantamentos estarão disponíveis a partir de ${store.state.settings.withdrawalDate}.`, 'WITHDRAWAL_NOT_OPEN');
+    if (!withdrawalAvailable(user.id)) {
+      throw new HttpError(403, `Os levantamentos estarão disponíveis a partir de ${withdrawalDateFor(user.id)}.`, 'WITHDRAWAL_NOT_OPEN');
     }
     const amount = Number(ctx.body.amount);
     const balance = availableBalance(user.id);
@@ -39,8 +39,10 @@ module.exports = function registerWithdrawalRoutes(app) {
     if (hasActiveWithdrawal(user.id)) {
       throw new HttpError(409, 'Já existe um pedido de levantamento em análise ou processamento.', 'WITHDRAWAL_PENDING');
     }
-    const iban = normalizeAngolaIban(ctx.body.iban);
+    const enteredIban = String(ctx.body.iban || '').trim();
+    const iban = enteredIban ? normalizeAngolaIban(enteredIban) : user.withdrawalIban;
     if (!iban) throw new HttpError(400, 'Indique um IBAN angolano válido (AO06 seguido de 21 dígitos).', 'INVALID_IBAN');
+    if (enteredIban) user.withdrawalIban = iban;
 
     const item = {
       id: `wd_${crypto.randomBytes(8).toString('hex')}`,

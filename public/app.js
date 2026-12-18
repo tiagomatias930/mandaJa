@@ -389,6 +389,16 @@ function showApp() {
   $('#profile-method').textContent = withdrawal.method;
   $('#profile-days').textContent = withdrawal.label;
   const withdrawalForm = $('#withdrawal-form');
+  const ibanInput = withdrawalForm.elements.iban;
+  const savedWithdrawalMethod = user.withdrawalMethod;
+  ibanInput.required = !savedWithdrawalMethod;
+  ibanInput.placeholder = savedWithdrawalMethod?.ibanMasked
+    ? `Guardado: ${savedWithdrawalMethod.ibanMasked}`
+    : 'AO06 0000 0000 0000 0000 0000 1';
+  ibanInput.value = '';
+  $('#withdrawal-method-hint').textContent = savedWithdrawalMethod
+    ? `Método guardado: ${savedWithdrawalMethod.ibanMasked}. Deixe o campo vazio para usar este IBAN ou introduza outro para o actualizar.`
+    : 'Indique o IBAN angolano que guardou no cadastro para receber este levantamento.';
   const withdrawalPending = state.withdrawals.some((item) => ['pending', 'submitting', 'processing', 'failed'].includes(item.status));
   const withdrawalOpen = Boolean(withdrawal.available) && !withdrawalPending;
   $('#withdrawal-availability').textContent = withdrawalOpen
@@ -405,6 +415,22 @@ function showApp() {
   $('#pref-inapp').checked = state.me.preferences?.inApp !== false;
   $('#pref-email').checked = state.me.preferences?.email !== false;
   $('#pref-sounds').checked = state.soundEnabled;
+  const scheduleForm = $('#schedule-form');
+  if (scheduleForm && state.me) {
+    const schedule = state.me.schedule;
+    const pendingTicket = (state.me.scheduleRequests || []).some((request) => request.status === 'pending');
+    scheduleForm.elements.depositDayOfMonth.value = String(schedule?.depositDayOfMonth || state.me.depositSchedule?.dayOfMonth || 1);
+    scheduleForm.elements.withdrawalDate.value = schedule?.withdrawalDate || state.me.withdrawal?.date || '';
+    $('#schedule-save').textContent = pendingTicket ? 'Pedido enviado para análise' : schedule ? 'Pedir alteração do calendário' : 'Guardar calendário';
+    $('#schedule-save').disabled = pendingTicket;
+    scheduleForm.querySelectorAll('select, input').forEach((field) => { field.disabled = pendingTicket; });
+    const latestRequest = (state.me.scheduleRequests || []).slice(-1)[0];
+    $('#schedule-status').textContent = pendingTicket
+      ? 'Tem um pedido de alteração à espera de análise.'
+      : latestRequest?.status === 'rejected'
+        ? `O último pedido foi recusado${latestRequest.reviewNote ? `: ${latestRequest.reviewNote}` : '.'}`
+        : schedule ? 'O calendário já foi definido. Novas alterações serão enviadas como pedido à equipa.' : '';
+  }
   $('#deposit-phone').textContent = user.phone;
   $('#admin-link').hidden = user.role !== 'admin';
 
@@ -415,7 +441,7 @@ function showApp() {
 
   $('#countdown-title').textContent = withdrawal.label;
   $('#countdown-detail').textContent = `${withdrawal.method} · ${dateFmt(withdrawal.date)}`;
-  const depositDay = state.me.depositSchedule?.dayOfMonth;
+  const depositDay = state.me.schedule?.depositDayOfMonth || state.me.depositSchedule?.dayOfMonth;
   $('#deposit-schedule-day').textContent = depositDay ? `Dia ${depositDay} de cada mês` : 'A definir';
 
   $('#statement-total').textContent = `${money(balance)} AOA`;
@@ -764,6 +790,31 @@ function bind() {
         toast(error.message, 'error');
       }
     });
+  });
+
+  const userDaySelect = $('#user-deposit-day');
+  if (userDaySelect && !userDaySelect.options.length) {
+    userDaySelect.innerHTML = Array.from({ length: 31 }, (_, index) => `<option value="${index + 1}">Dia ${index + 1}</option>`).join('');
+  }
+  $('#schedule-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = $('#schedule-status');
+    $('#schedule-save').disabled = true;
+    try {
+      const result = await api('/api/me/schedule', { method: 'PUT', body: {
+        depositDayOfMonth: Number(form.elements.depositDayOfMonth.value),
+        withdrawalDate: form.elements.withdrawalDate.value,
+      } });
+      status.textContent = result.firstSet ? 'Calendário guardado.' : 'Pedido de alteração enviado à equipa.';
+      await loadMe();
+      toast(result.firstSet ? 'Calendário guardado.' : 'Pedido enviado.', 'ok');
+    } catch (error) {
+      status.textContent = error.message;
+      toast(error.message, 'error');
+    } finally {
+      $('#schedule-save').disabled = false;
+    }
   });
 
   $('#pref-sounds')?.addEventListener('change', (event) => {
