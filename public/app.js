@@ -261,6 +261,22 @@ async function api(path, options = {}) {
   return data;
 }
 
+async function resumeSession() {
+  if (state.token) return loadMe();
+  loading(true);
+  try {
+    const response = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.accessToken) throw new Error('Sessão expirada.');
+    state.token = result.accessToken;
+    await loadMe();
+  } catch {
+    showAuth();
+  } finally {
+    loading(false);
+  }
+}
+
 /* ---------------- Autenticação ---------------- */
 function showAuth(message) {
   $('#app-screen').hidden = true;
@@ -308,8 +324,8 @@ async function submitAuth(form, kind) {
       showAuthError(result.message);
       return;
     }
-    state.token = result.token;
-    localStorage.setItem(TOKEN_KEY, result.token);
+    state.token = result.accessToken || result.token;
+    localStorage.removeItem(TOKEN_KEY);
     await loadMe();
   } catch (error) {
     if (kind === 'register' && error.code === 'OTP_EMAIL_FAILED') showEmailVerification(data.email);
@@ -696,8 +712,8 @@ function bind() {
       const result = await api('/api/auth/verify-email', {
         method: 'POST', body: { email: state.verificationEmail, code: form.elements.code.value },
       });
-      state.token = result.token;
-      localStorage.setItem(TOKEN_KEY, result.token);
+      state.token = result.accessToken || result.token;
+      localStorage.removeItem(TOKEN_KEY);
       await loadMe();
     } catch (error) {
       showAuthError(error.message);
@@ -894,7 +910,7 @@ if (params.get('deposit') === 'success') {
   history.replaceState({}, '', '/');
 }
 
-if (state.token) loadMe(); else showAuth();
+resumeSession();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
