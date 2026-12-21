@@ -243,6 +243,32 @@
       <div id="withdrawals-list" class="card-list"></div>
     </section>
 
+    <!-- ASSISTÊNCIA -->
+    <section id="screen-support" class="screen">
+      <div class="screen-head">
+        <h2 data-i18n="sup.title">Contactar assistência</h2>
+        <p data-i18n="sup.sub">Reporte erros, correcções, pagamentos a mais ou pedidos como eliminar a conta.</p>
+      </div>
+      <form id="support-form" class="panel deposit-panel">
+        <label class="field-label"><span data-i18n="sup.category">Tipo de pedido</span>
+          <select class="app-select" name="category" id="support-category" required>
+            <option value="bug_error" data-i18n="sup.catBug">Erro ou dificuldade técnica</option>
+            <option value="overpayment" data-i18n="sup.catOverpayment">Enviei dinheiro a mais</option>
+            <option value="correction" data-i18n="sup.catCorrection">Correcção de dados ou saldo</option>
+            <option value="delete_goal" data-i18n="sup.catDeleteGoal">Eliminar uma meta</option>
+            <option value="delete_account" data-i18n="sup.catDeleteAccount">Eliminar a minha conta</option>
+            <option value="other" data-i18n="sup.catOther">Outro assunto</option>
+          </select>
+        </label>
+        <label class="field-label"><span data-i18n="sup.subject">Assunto</span><input name="subject" type="text" required minlength="3" maxlength="100" placeholder="Ex.: Enviar comprovativo ou corrigir valor" data-i18n-placeholder="sup.subjectPh"></label>
+        <label class="field-label"><span data-i18n="sup.message">Descrição</span><textarea name="message" class="support-textarea" required minlength="10" maxlength="1500" placeholder="Explique o que aconteceu com o máximo de detalhes..." data-i18n-placeholder="sup.messagePh"></textarea></label>
+        <button class="btn primary wide" type="submit" data-i18n="sup.submit">Enviar pedido</button>
+        <p class="fine-print" data-i18n="sup.note">A nossa equipa analisa todos os pedidos e envia uma resposta na aplicação.</p>
+      </form>
+      <div class="section-title"><h3 data-i18n="sup.myRequests">Os meus pedidos</h3></div>
+      <div id="support-list" class="card-list"></div>
+    </section>
+
     <!-- DEPÓSITO -->
     <section id="screen-deposit" class="screen">
       <div class="screen-head">
@@ -370,6 +396,11 @@
         <button type="button" class="profile-row" id="change-password-btn">
           <span class="row-ic"><svg class="ic"><use href="#i-lock"/></svg></span>
           <span class="row-body"><strong data-i18n="pf.changePassword">Alterar palavra-passe</strong><small data-i18n="pf.changePasswordDesc">Actualize a sua palavra-passe de acesso</small></span>
+          <span class="row-arrow">›</span>
+        </button>
+        <button type="button" class="profile-row" data-go="support">
+          <span class="row-ic"><svg class="ic"><use href="#i-mail"/></svg></span>
+          <span class="row-body"><strong data-i18n="pf.support">Contactar assistência</strong><small data-i18n="pf.supportDesc">Reporte erros, correcções ou eliminação de conta</small></span>
           <span class="row-arrow">›</span>
         </button>
       </div>

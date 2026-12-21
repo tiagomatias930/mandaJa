@@ -21,6 +21,7 @@ const state = {
   notifications: [],
   goals: [],
   withdrawals: [],
+  supportTickets: [],
   notificationBaselineLoaded: false,
   soundEnabled: localStorage.getItem('mandaja_notification_sounds') !== 'false',
   unread: 0,
@@ -592,13 +593,61 @@ function showApp() {
 function renderGoals() {
   const list = $('#goals-list');
   if (!list) return;
+  const tr = (k, fb) => window.MandaJaI18n?.t(k, fb) || fb;
   list.innerHTML = state.goals.length ? state.goals.map((g) => {
     const pct = Math.min(100, Math.round(Number(g.savedAmount || 0) / Number(g.targetAmount) * 100));
     const period = { daily: 'diário', weekly: 'semanal', monthly: 'mensal' }[g.period] || g.period;
-    return `<div class="list-item"><div class="list-main"><strong>${esc(g.name)}</strong><small>${money(g.savedAmount)} / ${money(g.targetAmount)} AOA · ${money(g.contributionAmount)} ${period}</small><div class="goal-progress"><span style="width:${pct}%"></span></div></div><strong>${pct}%</strong></div>`;
-  }).join('') : '<div class="empty">Ainda não criou metas.</div>';
+    return `<div class="list-item"><div class="list-main"><strong>${esc(g.name)}</strong><small>${money(g.savedAmount)} / ${money(g.targetAmount)} AOA · ${money(g.contributionAmount)} ${period}</small><div class="goal-progress"><span style="width:${pct}%"></span></div></div><div class="goal-side"><strong>${pct}%</strong><button type="button" class="goal-delete-btn" data-delete-goal="${esc(g.id)}">${esc(tr('goals.delete', 'Eliminar'))}</button></div></div>`;
+  }).join('') : `<div class="empty">${esc(tr('goals.empty', 'Ainda não criou metas.'))}</div>`;
   const select = $('#deposit-goal');
-  if (select) select.innerHTML = `<option value="">${esc(window.MandaJaI18n?.t('dep.generalSavings', 'Poupança geral') || 'Poupança geral')}</option>` + state.goals.filter((g) => g.status === 'active').map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
+  if (select) select.innerHTML = `<option value="">${esc(tr('dep.generalSavings', 'Poupança geral'))}</option>` + state.goals.filter((g) => g.status === 'active').map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
+}
+
+function getSupportCategoryLabel(category) {
+  const tr = (k, fb) => window.MandaJaI18n?.t(k, fb) || fb;
+  return ({
+    bug_error: tr('sup.catBug', 'Erro ou dificuldade técnica'),
+    overpayment: tr('sup.catOverpayment', 'Enviei dinheiro a mais'),
+    correction: tr('sup.catCorrection', 'Correcção de dados ou saldo'),
+    delete_goal: tr('sup.catDeleteGoal', 'Eliminar uma meta'),
+    delete_account: tr('sup.catDeleteAccount', 'Eliminar a minha conta'),
+    other: tr('sup.catOther', 'Outro assunto'),
+  })[category] || category;
+}
+
+function getSupportStatusLabel(status) {
+  const tr = (k, fb) => window.MandaJaI18n?.t(k, fb) || fb;
+  return ({
+    open: tr('sup.statusOpen', 'Em aberto'),
+    in_progress: tr('sup.statusInProgress', 'Em análise'),
+    resolved: tr('sup.statusResolved', 'Resolvido'),
+    closed: tr('sup.statusClosed', 'Fechado'),
+  })[status] || status;
+}
+
+async function loadSupport() {
+  try {
+    const data = await api('/api/me/support');
+    state.supportTickets = data.tickets || [];
+    renderSupport();
+  } catch (error) {
+    toast(error.message, 'error');
+  }
+}
+
+function renderSupport() {
+  const list = $('#support-list');
+  if (!list) return;
+  const tr = (k, fb) => window.MandaJaI18n?.t(k, fb) || fb;
+  list.innerHTML = state.supportTickets.length ? state.supportTickets.map((item) => `
+    <div class="list-item">
+      <div class="list-main">
+        <strong>${esc(item.subject)}</strong>
+        <small>${esc(getSupportCategoryLabel(item.category))} · ${esc(dateFmt(item.updatedAt || item.createdAt))} · <span class="badge ${esc(item.status)}">${esc(getSupportStatusLabel(item.status))}</span></small>
+        <p style="margin:6px 0 0;font-size:13px;color:var(--ink);opacity:.86;white-space:pre-line">${esc(item.message)}</p>
+        ${item.adminReply ? `<div class="support-reply"><strong>${esc(tr('sup.replyLabel', 'Resposta da equipa:'))}</strong> ${esc(item.adminReply)}</div>` : ''}
+      </div>
+    </div>`).join('') : `<div class="empty">${esc(tr('sup.empty', 'Ainda não enviou pedidos de assistência.'))}</div>`;
 }
 
 function getWithdrawalLabels() {
@@ -756,6 +805,7 @@ function go(screen) {
   $('#notification-panel').hidden = true;
   $$('.screen').forEach((el) => el.classList.toggle('active', el.id === `screen-${screen}`));
   $$('.bottom-nav button').forEach((btn) => btn.classList.toggle('active', btn.dataset.go === screen));
+  if (screen === 'support' && state.me && !state.offlineMode) loadSupport();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -868,6 +918,39 @@ function bind() {
     try { await api('/api/me/goals', { method: 'POST', body }); event.currentTarget.reset(); await loadMe(); toast('Meta criada.', 'ok'); }
     catch (error) { toast(error.message, 'error'); }
   });
+  $('#goals-list')?.addEventListener('click', async (event) => {
+    const btn = event.target.closest('[data-delete-goal]');
+    if (!btn) return;
+    const tr = (k, fb) => window.MandaJaI18n?.t(k, fb) || fb;
+    if (!window.confirm(tr('goals.deleteConfirm', 'Tem a certeza de que pretende eliminar esta meta? O saldo já depositado mantém-se na sua carteira.'))) return;
+    btn.disabled = true;
+    try {
+      await api(`/api/me/goals/${encodeURIComponent(btn.dataset.deleteGoal)}`, { method: 'DELETE' });
+      await loadMe();
+      toast(tr('goals.deleted', 'Meta eliminada com sucesso.'), 'ok');
+    } catch (error) {
+      toast(error.message, 'error');
+      btn.disabled = false;
+    }
+  });
+  $('#support-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const btn = form.querySelector('button[type="submit"]');
+    const body = Object.fromEntries(new FormData(form).entries());
+    const tr = (k, fb) => window.MandaJaI18n?.t(k, fb) || fb;
+    if (btn) btn.disabled = true;
+    try {
+      await api('/api/me/support', { method: 'POST', body });
+      form.reset();
+      await loadSupport();
+      toast(tr('sup.sent', 'Pedido enviado! A nossa equipa irá responder em breve.'), 'ok');
+    } catch (error) {
+      toast(error.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
   $('#withdrawal-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const body = Object.fromEntries(new FormData(event.currentTarget).entries()); body.amount = parseAmountInput(body.amount);
@@ -932,6 +1015,7 @@ function bind() {
       renderGoals();
       renderWithdrawals();
       renderDeposits();
+      renderSupport();
     }
   });
   $('#change-password-btn').addEventListener('click', () => openModal('password'));
@@ -1029,7 +1113,7 @@ bind();
 
 const params = new URLSearchParams(location.search);
 const screenParam = params.get('screen');
-if (['home', 'deposit', 'statement', 'profile', 'goals', 'withdrawals'].includes(screenParam)) {
+if (['home', 'deposit', 'statement', 'profile', 'goals', 'withdrawals', 'support'].includes(screenParam)) {
   state.deepLinkScreen = screenParam;
 }
 if (params.get('deposit') === 'success') {

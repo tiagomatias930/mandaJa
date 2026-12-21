@@ -43,4 +43,18 @@ module.exports = function registerGoalRoutes(app) {
     store.save();
     return { body: { goal } };
   });
+
+  app.delete('/api/me/goals/:id', async (ctx) => {
+    const user = requireUser(ctx);
+    const index = store.state.goals.findIndex((item) => item.id === ctx.params.id && item.userId === user.id);
+    if (index === -1) throw new HttpError(404, 'Meta não encontrada.', 'GOAL_NOT_FOUND');
+    const [removed] = store.state.goals.splice(index, 1);
+    store.state.deposits.forEach((deposit) => {
+      if (deposit.userId === user.id && deposit.goalId === removed.id) {
+        deposit.goalId = null;
+      }
+    });
+    store.save();
+    return { body: { ok: true, deletedId: removed.id } };
+  });
 };

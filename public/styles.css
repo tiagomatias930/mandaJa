@@ -29,6 +29,17 @@
 .app-lang-switch button { border:0; background:transparent; color:var(--muted); font-size:11px; font-weight:800; letter-spacing:.04em; padding:6px 10px; border-radius:999px; cursor:pointer; }
 .app-lang-switch button.active { background:var(--blue); color:#fff; }
 :root[data-theme="dark"] .app-lang-switch { background:#131d30; border-color:var(--line); }
+.goal-side { display:flex; flex-direction:column; align-items:flex-end; gap:8px; flex:none; }
+.goal-delete-btn { border:1px solid #f6cdd5; background:#fff0f2; color:#c4314b; border-radius:9px; padding:5px 10px; font-size:11px; font-weight:700; cursor:pointer; transition:background .15s, color .15s; }
+.goal-delete-btn:hover { background:#e8556d; color:#fff; border-color:#e8556d; }
+:root[data-theme="dark"] .goal-delete-btn { background:#3a1d26; border-color:#5c2a38; color:#ff96a8; }
+.support-textarea { width:100%; min-height:110px; resize:vertical; border:1.5px solid var(--line); background:#fbfcff; border-radius:11px; padding:12px 13px; outline:none; color:var(--ink); font:inherit; }
+.support-textarea:focus { border-color:var(--blue); box-shadow:0 0 0 4px rgba(47,107,255,.1); }
+.support-reply { margin-top:8px; padding:10px 12px; border-radius:10px; background:#edf3ff; color:var(--ink); font-size:12px; line-height:1.45; }
+:root[data-theme="dark"] .support-reply { background:#202f4d; color:var(--ink); }
+.badge.in_progress, .badge.open { background:#fff6e5; color:#b36b00; }
+.badge.resolved { background:#e5f8f0; color:#0d9c6c; }
+.badge.closed { background:#eef1f6; color:#5d6b8a; }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; padding: 0; }

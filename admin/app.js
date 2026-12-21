@@ -72,12 +72,13 @@ async function login(form) {
 
 async function loadAll() {
   try {
-    const [kpis, users, deposits, settings, notificationData, withdrawals, scheduleTickets] = await Promise.all([
+    const [kpis, users, deposits, settings, notificationData, withdrawals, scheduleTickets, supportData] = await Promise.all([
       api('/api/admin/kpis'), api('/api/admin/users'),
       api('/api/admin/deposits'), api('/api/admin/settings'),
       api('/api/admin/notifications'),
       api('/api/admin/withdrawals'),
       api('/api/admin/schedule-tickets'),
+      api('/api/admin/support'),
     ]);
     renderKpis(kpis);
     renderWithdraw(kpis.withdrawal);
@@ -88,6 +89,7 @@ async function loadAll() {
     renderNotifications(notificationData);
     renderWithdrawals(withdrawals.withdrawals);
     renderScheduleTickets(scheduleTickets.tickets);
+    renderSupportTickets(supportData.tickets || []);
   } catch (error) {
     if (error.status !== 401) toast(error.message, 'error');
   }
@@ -110,6 +112,51 @@ function renderScheduleTickets(tickets) {
     try {
       await api(`/api/admin/schedule-tickets/${encodeURIComponent(button.dataset.ticket)}`, { method: 'PATCH', body: { status, note } });
       toast(status === 'approved' ? 'Calendário actualizado.' : 'Ticket recusado.', 'ok');
+      await loadAll();
+    } catch (error) { toast(error.message, 'error'); }
+  }));
+}
+
+function renderSupportTickets(tickets) {
+  const body = $('#support-body');
+  if (!body) return;
+  const catLabels = {
+    bug_error: 'Erro / dificuldade',
+    overpayment: 'Dinheiro a mais',
+    correction: 'Correcção',
+    delete_goal: 'Eliminar meta',
+    delete_account: 'Eliminar conta',
+    other: 'Outro',
+  };
+  const statusLabels = {
+    open: 'Em aberto',
+    in_progress: 'Em análise',
+    resolved: 'Resolvido',
+    closed: 'Fechado',
+  };
+  const badgeClass = (s) => (s === 'resolved' ? 'accepted' : s === 'closed' ? 'rejected' : 'pending');
+  body.innerHTML = tickets.length ? tickets.map((t) => `<tr>
+    <td><strong>${esc(t.userName)}</strong><small>${esc(t.userEmail)}</small></td>
+    <td>${esc(catLabels[t.category] || t.category)}</td>
+    <td><strong>${esc(t.subject)}</strong><small style="display:block;white-space:pre-line">${esc(t.message)}</small>${t.adminReply ? `<small style="display:block;color:#2f6bff">Resposta: ${esc(t.adminReply)}</small>` : ''}</td>
+    <td><span class="badge ${badgeClass(t.status)}">${esc(statusLabels[t.status] || t.status)}</span></td>
+    <td>${esc(dateFmt(t.createdAt))}</td>
+    <td>
+      <button class="btn small" data-support-id="${esc(t.id)}" data-support-status="in_progress">Analisar</button>
+      <button class="btn small success" data-support-id="${esc(t.id)}" data-support-status="resolved">Resolver</button>
+      <button class="btn small danger" data-support-id="${esc(t.id)}" data-support-status="closed">Fechar</button>
+    </td>
+  </tr>`).join('') : '<tr><td colspan="6" class="hint">Ainda não há pedidos de assistência.</td></tr>';
+  $$('[data-support-id]').forEach((button) => button.addEventListener('click', async () => {
+    const status = button.dataset.supportStatus;
+    const reply = window.prompt('Resposta para o utilizador (opcional):', '');
+    if (reply === null) return;
+    try {
+      await api(`/api/admin/support/${encodeURIComponent(button.dataset.supportId)}`, {
+        method: 'PATCH',
+        body: { status, ...(reply.trim() ? { adminReply: reply.trim() } : {}) },
+      });
+      toast('Pedido de assistência actualizado.', 'ok');
       await loadAll();
     } catch (error) { toast(error.message, 'error'); }
   }));
@@ -241,6 +288,7 @@ function go(section) {
     deposits: ['Depósitos', 'Todas as transacções registadas na plataforma.'],
     withdrawals: ['Pedidos de levantamento', 'Analise cada pedido e registe uma justificação para a decisão.'],
     tickets: ['Tickets de calendário', 'Analise os pedidos de alteração dos calendários individuais.'],
+    support: ['Assistência', 'Responda aos pedidos de suporte, erros, correcções e eliminação de conta.'],
     settings: ['Definições gerais', 'Configure o dia mensal do depósito e a data de levantamento para todos os utilizadores.'],
     notifications: ['Lembretes e notificações', 'Defina quando o app envia e-mail e avisos para o utilizador fazer o depósito mensal.'],
   };

@@ -8,5 +8,6 @@ module.exports = function registerRoutes(app) {
   require('../modules/goals/routes')(app);
   require('../modules/withdrawals/routes')(app);
   require('../modules/notifications/routes')(app);
+  require('../modules/support/routes')(app);
   return app;
 };
