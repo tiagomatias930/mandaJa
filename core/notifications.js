@@ -57,7 +57,7 @@ function sendWithdrawalAvailabilityNotice() {
       body: 'A data de levantamento chegou. Abra a MandaJa, toque em Levantar e indique o seu IBAN para pedir o pagamento.',
       type: 'withdrawal',
       data: { withdrawalDate: configuredDate },
-      url: '/?screen=withdrawals',
+      url: '/application?screen=withdrawals',
     });
   });
   store.state.settings.withdrawalAvailabilityNoticeSentFor = configuredDate;

@@ -101,7 +101,7 @@ module.exports = function registerWithdrawalRoutes(app) {
       notifications.addNotification(item.userId, {
         title: 'Pedido de levantamento recusado',
         body: `${Number(item.amount).toLocaleString('pt-PT')} AOA. Motivo: ${reason}`,
-        type: 'withdrawal', data: { withdrawalId: item.id, status: item.status }, url: '/?screen=withdrawals',
+        type: 'withdrawal', data: { withdrawalId: item.id, status: item.status }, url: '/application?screen=withdrawals',
       });
       return { body: { withdrawal: publicWithdrawal(item) } };
     }
@@ -147,7 +147,7 @@ module.exports = function registerWithdrawalRoutes(app) {
         notifications.addNotification(item.userId, {
           title: 'A confirmar o estado do levantamento',
           body: 'A ligação à WiPay foi interrompida. Não submeta outro pedido; estamos a aguardar a confirmação do primeiro.',
-          type: 'withdrawal', data: { withdrawalId: item.id, status: item.status }, url: '/?screen=withdrawals',
+          type: 'withdrawal', data: { withdrawalId: item.id, status: item.status }, url: '/application?screen=withdrawals',
         });
       }
       throw error instanceof HttpError ? error : new HttpError(502, 'Não foi possível contactar a WiPay.', 'WIPAY_CASHOUT_FAILED');
@@ -164,7 +164,7 @@ module.exports = function registerWithdrawalRoutes(app) {
       notifications.addNotification(item.userId, {
         title: 'Levantamento enviado para processamento',
         body: `${Number(item.amount).toLocaleString('pt-PT')} AOA. A WiPay recebeu o pedido; avisaremos quando o banco confirmar o pagamento.`,
-        type: 'withdrawal', data: { withdrawalId: item.id, status: item.status }, url: '/?screen=withdrawals',
+        type: 'withdrawal', data: { withdrawalId: item.id, status: item.status }, url: '/application?screen=withdrawals',
       });
     }
 

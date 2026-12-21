@@ -89,7 +89,7 @@ function applyCashoutResult(payload) {
       : 'A WiPay não concluiu o levantamento. O valor continua na sua carteira; contacte o suporte antes de submeter outro pedido.',
     type: 'withdrawal',
     data: { withdrawalId: withdrawal.id, status: withdrawal.status },
-    url: '/?screen=withdrawals',
+    url: '/application?screen=withdrawals',
   });
   return { found: true, duplicate: false, withdrawal };
 }

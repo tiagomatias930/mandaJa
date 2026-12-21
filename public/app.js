@@ -604,7 +604,7 @@ function renderGoals() {
 function renderWithdrawals() {
   const list = $('#withdrawals-list');
   if (!list) return;
-  const labels = { pending: 'A aguardar aprovação', submitting: 'A confirmar com a WiPay', processing: 'A aguardar o banco', paid: 'Pago', approved: 'Aprovado', rejected: 'Recusado', failed: 'Em verificação pela WiPay' };
+  const labels = { pending: 'A aguardar aprovação', submitting: 'A confirmar com a MandaJá', processing: 'A aguardar o banco', paid: 'Pago', approved: 'Aprovado', rejected: 'Recusado', failed: 'Em verificação pela MandaJá' };
   list.innerHTML = state.withdrawals.length ? [...state.withdrawals].reverse().map((w) => `<div class="list-item"><div class="list-main"><strong>${money(w.amount)} AOA · ${labels[w.status] || w.status}</strong><small>${esc(dateFmt(w.statusDatetime || w.reviewedAt || w.createdAt))}${w.ibanMasked ? ` · ${esc(w.ibanMasked)}` : ''}${w.reason ? ` · ${esc(w.reason)}` : ''}</small></div></div>`).join('') : '<div class="empty">Ainda não pediu levantamentos.</div>';
 }
 
@@ -622,7 +622,7 @@ function itemHtml(deposit) {
 }
 
 function withdrawalHistoryHtml(withdrawal) {
-  const labels = { pending: 'A aguardar aprovação', submitting: 'A confirmar com a WiPay', processing: 'A aguardar o banco', paid: 'Pago', approved: 'Aprovado', rejected: 'Recusado', failed: 'Em verificação pela WiPay' };
+  const labels = { pending: 'A aguardar aprovação', submitting: 'A confirmar com a MandaJá', processing: 'A aguardar o banco', paid: 'Pago', approved: 'Aprovado', rejected: 'Recusado', failed: 'Em verificação pela MandaJá' };
   const date = withdrawal.statusDatetime || withdrawal.reviewedAt || withdrawal.createdAt;
   const statusClass = withdrawal.status === 'paid' ? 'accepted' : ['rejected', 'failed'].includes(withdrawal.status) ? 'rejected' : 'pending';
   return `<div class="list-item">
@@ -760,7 +760,7 @@ async function doDeposit() {
   loading(true);
   try {
     const result = await api('/api/deposits', { method: 'POST', body: { amount, goalId: $('#deposit-goal')?.value || undefined } });
-    toast('A abrir o pagamento seguro da WiPay…', 'ok');
+    toast('A abrir o pagamento seguro da MandaJá…', 'ok');
     input.value = '';
     $$('.amount-chips button').forEach((b) => b.classList.remove('active'));
     window.location.href = result.checkoutUrl;
@@ -1008,10 +1008,10 @@ if (['home', 'deposit', 'statement', 'profile', 'goals', 'withdrawals'].includes
 }
 if (params.get('deposit') === 'success') {
   toast('Pagamento confirmado! O saldo está a ser actualizado.', 'ok');
-  history.replaceState({}, '', '/');
+  history.replaceState({}, '', '/application');
 } else if (params.get('deposit') === 'failure') {
   toast('O pagamento não foi concluído.', 'error');
-  history.replaceState({}, '', '/');
+  history.replaceState({}, '', '/application');
 }
 
 resumeSession();

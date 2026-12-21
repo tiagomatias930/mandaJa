@@ -2,7 +2,7 @@
   "name": "MandaJa — Carteira Digital",
   "short_name": "MandaJa",
   "description": "A sua carteira digital de poupança mensal em kwanza.",
-  "start_url": "/",
+  "start_url": "/application",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

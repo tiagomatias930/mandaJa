@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import LegacyApp from './legacy-app';
+import LandingPage from './landing/LandingPage';
+
+export const metadata = {
+  title: 'MandaJá — Poupança Digital em Kwanzas',
+  description: 'Gira a sua poupança mensal em kwanzas, crie metas e peça levantamentos com segurança.',
+};
 
 export default function Home() {
-  const html = readFileSync(join(process.cwd(), 'public', 'index.html'), 'utf8');
-  const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] || '';
-  const markup = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
-  return <LegacyApp markup={markup} />;
+  return <LandingPage />;
 }

@@ -7,7 +7,7 @@ export default function LegalPage() {
     <h1>Política de privacidade e termos de utilização</h1>
     <p className="updated">Última actualização: 16 de Dezembro de 2026</p>
     <h2>Utilização da carteira</h2>
-    <p>A MandaJa permite acompanhar depósitos de poupança em kwanzas e submeter pedidos de levantamento. Os pagamentos são processados pela WiPay; um depósito só entra no saldo depois da confirmação do processador.</p>
+    <p>A MandaJá permite acompanhar depósitos de poupança em kwanzas e submeter pedidos de levantamento. Os pagamentos são processados de forma segura através da MandaJá; um depósito só entra no saldo depois da confirmação do pagamento.</p>
     <h2>Pedidos de levantamento</h2>
     <p>Os pedidos ficam pendentes até à análise administrativa. A decisão e a respectiva justificação são comunicadas na aplicação. Um pedido aprovado reduz o saldo disponível.</p>
     <h2>Metas de poupança</h2>

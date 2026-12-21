@@ -103,7 +103,7 @@
             </label>
             <label>IBAN para levantamentos
               <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="text" name="withdrawalIban" placeholder="AO06..." minlength="25" maxlength="34" required autocomplete="off" autocapitalize="characters"></span>
-              <small class="auth-hint">Usaremos este IBAN para enviar os seus levantamentos por transferência bancária via WiPay.</small>
+              <small class="auth-hint">Usaremos este IBAN para enviar os seus levantamentos por transferência bancária via MandaJá.</small>
             </label>
             <label>Palavra-passe
               <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="password" name="password" placeholder="Pelo menos 6 caracteres" minlength="6" required autocomplete="new-password"></span>
@@ -226,12 +226,12 @@
     </section>
 
     <section id="screen-withdrawals" class="screen">
-      <div class="screen-head"><h2>Levantamentos</h2><p>Receba o seu saldo por transferência bancária através da WiPay.</p></div>
+      <div class="screen-head"><h2>Levantamentos</h2><p>Receba o seu saldo por transferência bancária através da MandaJá.</p></div>
       <div id="withdrawal-availability" class="panel withdrawal-notice"></div>
       <form id="withdrawal-form" class="panel deposit-panel">
         <label class="field-label">Valor a levantar (AOA)<input name="amount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
         <label class="field-label">IBAN angolano (opcional para substituir o guardado)<input name="iban" type="text" minlength="25" maxlength="34" placeholder="AO06 0000 0000 0000 0000 0000 1" autocomplete="off" autocapitalize="characters"></label>
-        <p id="withdrawal-method-hint" class="fine-print">A WiPay envia levantamentos para uma conta bancária com IBAN angolano. O pedido fica sujeito à aprovação do administrador; depois é processado pela WiPay.</p>
+        <p id="withdrawal-method-hint" class="fine-print">A MandaJá envia levantamentos para uma conta bancária com IBAN angolano. O pedido fica sujeito à aprovação do administrador; depois é processado pela MandaJá.</p>
         <button class="btn primary wide" type="submit">Pedir levantamento</button>
       </form>
       <div id="withdrawals-list" class="card-list"></div>
@@ -258,7 +258,7 @@
         </div>
         <div class="info-row">
           <span>Método de pagamento</span>
-          <strong>WiPay · Multicaixa / Unitel Money</strong>
+          <strong>MandaJá · Multicaixa / Unitel Money</strong>
         </div>
         <label class="field-label" for="deposit-goal">Associar a uma meta (opcional)</label>
         <select id="deposit-goal" class="app-select"><option value="">Poupança geral</option></select>
@@ -267,7 +267,7 @@
           <strong id="deposit-phone">—</strong>
         </div>
         <button id="deposit-btn" class="btn primary wide">Continuar para pagamento</button>
-        <p class="fine-print">Será encaminhado para o gateway seguro da WiPay. O saldo é actualizado automaticamente após confirmação.</p>
+        <p class="fine-print">Será encaminhado para o pagamento seguro da MandaJá. O saldo é actualizado automaticamente após confirmação.</p>
       </div>
     </section>
 

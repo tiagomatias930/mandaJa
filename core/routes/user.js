@@ -112,8 +112,8 @@ module.exports = function registerUserRoutes(app) {
       amount,
       referenceId,
       customer: user.phone,
-      successUrl: `${publicUrl}/?deposit=success`,
-      failureUrl: `${publicUrl}/?deposit=failure`,
+      successUrl: `${publicUrl}/application?deposit=success`,
+      failureUrl: `${publicUrl}/application?deposit=failure`,
       callbackUrl: `${publicUrl}/api/webhooks/wipay`,
     });
 
