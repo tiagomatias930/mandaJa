@@ -39,9 +39,15 @@
 <!-- ===================== AUTENTICAÇÃO ===================== -->
 <div id="auth-screen" class="auth-screen">
   <div class="auth-wrap">
-    <div class="brand">
-      <img class="brand-logo" src="/logo.png" alt="MandaJa">
-      <div class="brand-name">Manda<span>Já</span></div>
+    <div class="auth-topbar">
+      <div class="brand">
+        <img class="brand-logo" src="/logo.png" alt="MandaJa">
+        <div class="brand-name">Manda<span>Já</span></div>
+      </div>
+      <div class="app-lang-switch" role="group" aria-label="Idioma">
+        <button type="button" data-lang-btn="pt" class="active" aria-pressed="true">PT</button>
+        <button type="button" data-lang-btn="en" aria-pressed="false">EN</button>
+      </div>
     </div>
 
     <div class="auth-layout">
@@ -49,20 +55,20 @@
         <div class="showcase-orb showcase-orb-one"></div>
         <div class="showcase-orb showcase-orb-two"></div>
         <div class="showcase-copy">
-          <span class="showcase-kicker">A sua carteira, sempre consigo</span>
-          <h2>Pequenos passos.<br>Grandes planos.</h2>
-          <p>Guarde um pouco todos os meses e veja os seus objetivos ganharem forma.</p>
+          <span class="showcase-kicker" data-i18n="auth.kicker">A sua carteira, sempre consigo</span>
+          <h2 data-i18n-html="auth.showcaseTitle">Pequenos passos.<br>Grandes planos.</h2>
+          <p data-i18n="auth.showcaseCopy">Guarde um pouco todos os meses e veja os seus objetivos ganharem forma.</p>
         </div>
         <div class="showcase-visual" aria-hidden="true">
           <div class="visual-phone">
             <div class="visual-phone-top"><span></span><span></span></div>
             <div class="visual-brand"><img src="/logo.png" alt=""><span>MandaJá</span></div>
-            <div class="visual-balance-label">Saldo da carteira</div>
+            <div class="visual-balance-label" data-i18n="auth.visualBalanceLabel">Saldo da carteira</div>
             <div class="visual-balance">•••••• <small>AOA</small></div>
             <div class="visual-chart"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-            <div class="visual-goal"><span class="visual-goal-icon">↗</span><span><b>Os seus objetivos</b><small>Um passo de cada vez</small></span><span class="visual-goal-arrow">›</span></div>
+            <div class="visual-goal"><span class="visual-goal-icon">↗</span><span><b data-i18n="auth.visualGoalsTitle">Os seus objetivos</b><small data-i18n="auth.visualGoalsSub">Um passo de cada vez</small></span><span class="visual-goal-arrow">›</span></div>
           </div>
-          <div class="visual-float visual-float-check"><span>✓</span><div><b>Depósito confirmado</b><small>A sua poupança cresce</small></div></div>
+          <div class="visual-float visual-float-check"><span>✓</span><div><b data-i18n="auth.visualFloatTitle">Depósito confirmado</b><small data-i18n="auth.visualFloatSub">A sua poupança cresce</small></div></div>
           <div class="visual-float visual-float-coins" aria-hidden="true"><span>＋</span></div>
         </div>
         <div class="showcase-dots" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -70,65 +76,65 @@
 
       <section class="auth-content" aria-labelledby="auth-title">
         <div class="auth-heading">
-          <p class="auth-eyebrow">BEM-VINDO AO MANDAJÁ</p>
-          <h1 id="auth-title">Bem-vindo de volta</h1>
-          <p id="auth-description">Entre na sua conta para continuar a construir os seus planos.</p>
+          <p class="auth-eyebrow" data-i18n="auth.eyebrow">BEM-VINDO AO MANDAJÁ</p>
+          <h1 id="auth-title" data-i18n="auth.loginTitle">Bem-vindo de volta</h1>
+          <p id="auth-description" data-i18n="auth.loginDesc">Entre na sua conta para continuar a construir os seus planos.</p>
         </div>
 
         <div class="auth-card">
           <div class="tabs" role="tablist" aria-label="Acesso à conta">
-            <button type="button" class="tab active" id="login-tab" role="tab" aria-selected="true" aria-controls="login-form" data-tab="login">Entrar</button>
-            <button type="button" class="tab" id="register-tab" role="tab" aria-selected="false" aria-controls="register-form" data-tab="register">Criar conta</button>
+            <button type="button" class="tab active" id="login-tab" role="tab" aria-selected="true" aria-controls="login-form" data-tab="login" data-i18n="auth.tabLogin">Entrar</button>
+            <button type="button" class="tab" id="register-tab" role="tab" aria-selected="false" aria-controls="register-form" data-tab="register" data-i18n="auth.tabRegister">Criar conta</button>
           </div>
 
           <form id="login-form" class="auth-form" autocomplete="on" role="tabpanel" aria-labelledby="login-tab">
-            <label>Email
-              <span class="auth-input-wrap"><svg class="ic"><use href="#i-mail"/></svg><input type="email" name="email" placeholder="nome@exemplo.com" required autocomplete="username"></span>
+            <label><span data-i18n="auth.labelEmail">Email</span>
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-mail"/></svg><input type="email" name="email" placeholder="nome@exemplo.com" data-i18n-placeholder="auth.phEmail" required autocomplete="username"></span>
             </label>
-            <label>Palavra-passe
-              <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="password" name="password" placeholder="A sua palavra-passe" required autocomplete="current-password"></span>
+            <label><span data-i18n="auth.labelPassword">Palavra-passe</span>
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="password" name="password" placeholder="A sua palavra-passe" data-i18n-placeholder="auth.phPassword" required autocomplete="current-password"></span>
             </label>
-            <button type="submit" class="btn primary">Entrar na minha conta <span aria-hidden="true">→</span></button>
+            <button type="submit" class="btn primary"><span data-i18n="auth.btnLogin">Entrar na minha conta</span> <span aria-hidden="true">→</span></button>
           </form>
 
           <form id="register-form" class="auth-form" hidden role="tabpanel" aria-labelledby="register-tab">
-            <label>Nome completo
-              <span class="auth-input-wrap"><svg class="ic"><use href="#i-user"/></svg><input type="text" name="name" placeholder="O seu nome completo" required autocomplete="name"></span>
+            <label><span data-i18n="auth.labelName">Nome completo</span>
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-user"/></svg><input type="text" name="name" placeholder="O seu nome completo" data-i18n-placeholder="auth.phName" required autocomplete="name"></span>
             </label>
-            <label>Email
-              <span class="auth-input-wrap"><svg class="ic"><use href="#i-mail"/></svg><input type="email" name="email" placeholder="nome@exemplo.com" required autocomplete="username"></span>
+            <label><span data-i18n="auth.labelEmail">Email</span>
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-mail"/></svg><input type="email" name="email" placeholder="nome@exemplo.com" data-i18n-placeholder="auth.phEmail" required autocomplete="username"></span>
             </label>
-            <label>Número de telemóvel
+            <label><span data-i18n="auth.labelPhone">Número de telemóvel</span>
               <span class="auth-input-wrap"><svg class="ic"><use href="#i-user"/></svg><input type="tel" name="phone" placeholder="923 000 000" inputmode="numeric" maxlength="9" required autocomplete="tel"></span>
             </label>
-            <label>IBAN para levantamentos
+            <label><span data-i18n="auth.labelIban">IBAN para levantamentos</span>
               <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="text" name="withdrawalIban" placeholder="AO06..." minlength="25" maxlength="34" required autocomplete="off" autocapitalize="characters"></span>
-              <small class="auth-hint">Usaremos este IBAN para enviar os seus levantamentos por transferência bancária via MandaJá.</small>
+              <small class="auth-hint" data-i18n="auth.ibanHint">Usaremos este IBAN para enviar os seus levantamentos por transferência bancária via MandaJá.</small>
             </label>
-            <label>Palavra-passe
-              <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="password" name="password" placeholder="Pelo menos 6 caracteres" minlength="6" required autocomplete="new-password"></span>
+            <label><span data-i18n="auth.labelPassword">Palavra-passe</span>
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="password" name="password" placeholder="Pelo menos 6 caracteres" data-i18n-placeholder="auth.phNewPassword" minlength="6" required autocomplete="new-password"></span>
             </label>
-            <label>Confirmar palavra-passe
-              <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="password" name="confirmPassword" placeholder="Repita a palavra-passe" minlength="6" required autocomplete="new-password"></span>
+            <label><span data-i18n="auth.labelConfirmPassword">Confirmar palavra-passe</span>
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="password" name="confirmPassword" placeholder="Repita a palavra-passe" data-i18n-placeholder="auth.phConfirmPassword" minlength="6" required autocomplete="new-password"></span>
             </label>
-            <label class="consent-row"><input type="checkbox" name="acceptTerms" value="true" required><span>Li e aceito a <a href="/legal" target="_blank" rel="noopener">Política de privacidade e os Termos de utilização</a>.</span></label>
-            <button type="submit" class="btn primary">Criar a minha conta <span aria-hidden="true">→</span></button>
+            <label class="consent-row"><input type="checkbox" name="acceptTerms" value="true" required><span data-i18n-html="auth.acceptTerms">Li e aceito a <a href="/legal" target="_blank" rel="noopener">Política de privacidade e os Termos de utilização</a>.</span></label>
+            <button type="submit" class="btn primary"><span data-i18n="auth.btnRegister">Criar a minha conta</span> <span aria-hidden="true">→</span></button>
           </form>
 
           <form id="email-verification-form" class="auth-form" hidden>
-            <p class="auth-hint">Enviámos um código de 6 dígitos para <strong id="verification-email-label"></strong>. O código expira em 15 minutos.</p>
-            <label>Código de confirmação
+            <p class="auth-hint" data-i18n-html="auth.verifyPrompt">Enviámos um código de 6 dígitos para <strong id="verification-email-label"></strong>. O código expira em 15 minutos.</p>
+            <label><span data-i18n="auth.labelCode">Código de confirmação</span>
               <span class="auth-input-wrap"><svg class="ic"><use href="#i-mail"/></svg><input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required></span>
             </label>
-            <button type="submit" class="btn primary">Confirmar e-mail <span aria-hidden="true">→</span></button>
-            <button type="button" id="resend-verification-btn" class="btn secondary">Reenviar código</button>
+            <button type="submit" class="btn primary"><span data-i18n="auth.btnVerify">Confirmar e-mail</span> <span aria-hidden="true">→</span></button>
+            <button type="button" id="resend-verification-btn" class="btn secondary" data-i18n="auth.btnResend">Reenviar código</button>
           </form>
 
           <div id="auth-error" class="form-error" role="alert" hidden></div>
-          <p id="auth-hint" class="auth-hint">Os seus dados são protegidos e usados apenas para gerir a sua conta.</p>
-          <p class="auth-switch-copy"><span id="auth-switch-prompt">Ainda não tem conta?</span> <button type="button" data-auth-switch="register">Criar conta</button></p>
+          <p id="auth-hint" class="auth-hint" data-i18n="auth.hint">Os seus dados são protegidos e usados apenas para gerir a sua conta.</p>
+          <p class="auth-switch-copy"><span id="auth-switch-prompt" data-i18n="auth.noAccount">Ainda não tem conta?</span> <button type="button" data-auth-switch="register" data-i18n="auth.switchToRegister">Criar conta</button></p>
         </div>
-        <p class="auth-foot"><svg class="ic"><use href="#i-shield"/></svg> Os seus dados e a sua poupança estão protegidos</p>
+        <p class="auth-foot"><svg class="ic"><use href="#i-shield"/></svg> <span data-i18n="auth.foot">Os seus dados e a sua poupança estão protegidos</span></p>
       </section>
     </div>
   </div>
@@ -138,12 +144,12 @@
 <div id="app-screen" hidden>
   <header class="topbar">
     <div class="greeting">
-      <span id="greeting-word">Olá</span>, <strong id="top-name">—</strong>
+      <span id="greeting-word" data-i18n="top.hello">Olá</span>, <strong id="top-name">—</strong>
       <small id="top-role"></small>
     </div>
     <div class="top-actions">
-      <button class="icon-btn" id="refresh-btn" title="Actualizar" aria-label="Actualizar"><svg class="ic"><use href="#i-refresh"/></svg></button>
-      <button class="icon-btn bell" id="bell-btn" title="Notificações" aria-label="Notificações">
+      <button class="icon-btn" id="refresh-btn" title="Actualizar" aria-label="Actualizar" data-i18n-title="top.refresh" data-i18n-aria-label="top.refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
+      <button class="icon-btn bell" id="bell-btn" title="Notificações" aria-label="Notificações" data-i18n-title="top.notifications" data-i18n-aria-label="top.notifications">
         <svg class="ic"><use href="#i-bell"/></svg><span id="bell-badge" class="bell-badge" hidden>0</span>
       </button>
       <div class="avatar" id="avatar">M</div>
@@ -152,13 +158,13 @@
 
   <div id="offline-banner" class="offline-banner" role="status" hidden>
     <span class="offline-indicator" aria-hidden="true"></span>
-    <span><strong>Modo offline</strong><small>A mostrar os últimos dados sincronizados. Ações financeiras ficam indisponíveis até voltar a ligar-se.</small></span>
+    <span><strong data-i18n="offline.title">Modo offline</strong><small data-i18n="offline.desc">A mostrar os últimos dados sincronizados. Ações financeiras ficam indisponíveis até voltar a ligar-se.</small></span>
   </div>
 
   <div id="notification-panel" class="notification-panel" hidden>
     <div class="np-head">
-      <strong>Notificações</strong>
-      <button id="np-read-all" type="button">Marcar todas como lidas</button>
+      <strong data-i18n="np.title">Notificações</strong>
+      <button id="np-read-all" type="button" data-i18n="np.readAll">Marcar todas como lidas</button>
     </div>
     <div id="np-list" class="np-list"></div>
   </div>
@@ -168,10 +174,10 @@
     <section id="screen-home" class="screen active">
       <div class="balance-card">
         <div class="balance-top">
-          <span class="balance-brand"><svg class="ic"><use href="#i-wallet"/></svg> MandaJa Wallet</span>
+          <span class="balance-brand"><svg class="ic"><use href="#i-wallet"/></svg> <span data-i18n="home.walletName">MandaJa Wallet</span></span>
           <span class="balance-chip">AOA</span>
         </div>
-        <p class="balance-label">Saldo disponível</p>
+        <p class="balance-label" data-i18n="home.balanceLabel">Saldo disponível</p>
         <h2 class="balance-value"><span id="balance-value">0,00</span><small>AOA</small></h2>
         <div class="balance-foot">
           <span><svg class="ic"><use href="#i-check"/></svg> <span id="deposit-count">0 depósitos confirmados</span></span>
@@ -180,59 +186,59 @@
       </div>
 
       <div class="quick-actions">
-        <button data-go="deposit"><span class="q-icon"><svg class="ic"><use href="#i-deposit"/></svg></span>Depositar</button>
-        <button data-go="statement"><span class="q-icon"><svg class="ic"><use href="#i-list"/></svg></span>Extrato</button>
-        <button data-go="profile"><span class="q-icon"><svg class="ic"><use href="#i-user"/></svg></span>Perfil</button>
-      <button data-go="goals"><span class="q-icon"><svg class="ic"><use href="#i-chart"/></svg></span>Metas</button>
-        <button data-go="withdrawals"><span class="q-icon"><svg class="ic"><use href="#i-wallet"/></svg></span>Levantar</button>
+        <button data-go="deposit"><span class="q-icon"><svg class="ic"><use href="#i-deposit"/></svg></span><span data-i18n="home.actionDeposit">Depositar</span></button>
+        <button data-go="statement"><span class="q-icon"><svg class="ic"><use href="#i-list"/></svg></span><span data-i18n="home.actionStatement">Extrato</span></button>
+        <button data-go="profile"><span class="q-icon"><svg class="ic"><use href="#i-user"/></svg></span><span data-i18n="home.actionProfile">Perfil</span></button>
+      <button data-go="goals"><span class="q-icon"><svg class="ic"><use href="#i-chart"/></svg></span><span data-i18n="home.actionGoals">Metas</span></button>
+        <button data-go="withdrawals"><span class="q-icon"><svg class="ic"><use href="#i-wallet"/></svg></span><span data-i18n="home.actionWithdraw">Levantar</span></button>
       </div>
 
       <div class="countdown-card">
         <div class="countdown-icon"><svg class="ic"><use href="#i-clock"/></svg></div>
         <div class="countdown-body">
-          <p>Próximo levantamento</p>
-          <h3 id="countdown-title">A definir</h3>
-          <span id="countdown-detail">Aguardando definição do administrador</span>
+          <p data-i18n="home.nextWithdrawal">Próximo levantamento</p>
+          <h3 id="countdown-title" data-i18n="home.tbd">A definir</h3>
+          <span id="countdown-detail" data-i18n="home.waitingAdmin">Aguardando definição do administrador</span>
         </div>
         <svg class="ic chevron"><use href="#i-list"/></svg>
       </div>
       <div class="countdown-card">
         <div class="countdown-icon"><svg class="ic"><use href="#i-deposit"/></svg></div>
         <div class="countdown-body">
-          <p>Dia mensal do depósito</p>
-          <h3 id="deposit-schedule-day">A definir</h3>
-          <span>Definido nas definições da sua conta</span>
+          <p data-i18n="home.depositDay">Dia mensal do depósito</p>
+          <h3 id="deposit-schedule-day" data-i18n="home.tbd">A definir</h3>
+          <span data-i18n="home.depositDayHint">Definido nas definições da sua conta</span>
         </div>
       </div>
 
       <div class="section-title">
-        <h3>Actividade recente</h3>
-        <button class="link-btn" data-go="statement">Ver tudo</button>
+        <h3 data-i18n="home.recent">Actividade recente</h3>
+        <button class="link-btn" data-go="statement" data-i18n="home.seeAll">Ver tudo</button>
       </div>
       <div id="recent-list" class="card-list"></div>
     </section>
 
     <section id="screen-goals" class="screen">
-      <div class="screen-head"><h2>Metas de longo prazo</h2><p>Planeie o valor e o ritmo da sua poupança.</p></div>
+      <div class="screen-head"><h2 data-i18n="goals.title">Metas de longo prazo</h2><p data-i18n="goals.sub">Planeie o valor e o ritmo da sua poupança.</p></div>
       <form id="goal-form" class="panel deposit-panel">
-        <label class="field-label">Nome da meta<input name="name" required minlength="2" maxlength="80" placeholder="Ex.: Fundo de emergência"></label>
-        <label class="field-label">Valor necessário (AOA)<input name="targetAmount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
-        <label class="field-label">Valor por depósito (AOA)<input name="contributionAmount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
-        <label class="field-label">Periodicidade<select class="app-select" name="period"><option value="monthly">Mensal</option><option value="weekly">Semanal</option><option value="daily">Diária</option></select></label>
-        <button class="btn primary wide" type="submit">Criar meta</button>
-        <p class="fine-print">Os depósitos são feitos por si; a periodicidade é um plano, não uma cobrança automática.</p>
+        <label class="field-label"><span data-i18n="goals.name">Nome da meta</span><input name="name" required minlength="2" maxlength="80" placeholder="Ex.: Fundo de emergência" data-i18n-placeholder="goals.namePh"></label>
+        <label class="field-label"><span data-i18n="goals.target">Valor necessário (AOA)</span><input name="targetAmount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
+        <label class="field-label"><span data-i18n="goals.contribution">Valor por depósito (AOA)</span><input name="contributionAmount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
+        <label class="field-label"><span data-i18n="goals.period">Periodicidade</span><select class="app-select" name="period"><option value="monthly" data-i18n="goals.monthly">Mensal</option><option value="weekly" data-i18n="goals.weekly">Semanal</option><option value="daily" data-i18n="goals.daily">Diária</option></select></label>
+        <button class="btn primary wide" type="submit" data-i18n="goals.createBtn">Criar meta</button>
+        <p class="fine-print" data-i18n="goals.note">Os depósitos são feitos por si; a periodicidade é um plano, não uma cobrança automática.</p>
       </form>
       <div id="goals-list" class="card-list"></div>
     </section>
 
     <section id="screen-withdrawals" class="screen">
-      <div class="screen-head"><h2>Levantamentos</h2><p>Receba o seu saldo por transferência bancária através da MandaJá.</p></div>
+      <div class="screen-head"><h2 data-i18n="wd.title">Levantamentos</h2><p data-i18n="wd.sub">Receba o seu saldo por transferência bancária através da MandaJá.</p></div>
       <div id="withdrawal-availability" class="panel withdrawal-notice"></div>
       <form id="withdrawal-form" class="panel deposit-panel">
-        <label class="field-label">Valor a levantar (AOA)<input name="amount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
-        <label class="field-label">IBAN angolano (opcional para substituir o guardado)<input name="iban" type="text" minlength="25" maxlength="34" placeholder="AO06 0000 0000 0000 0000 0000 1" autocomplete="off" autocapitalize="characters"></label>
-        <p id="withdrawal-method-hint" class="fine-print">A MandaJá envia levantamentos para uma conta bancária com IBAN angolano. O pedido fica sujeito à aprovação do administrador; depois é processado pela MandaJá.</p>
-        <button class="btn primary wide" type="submit">Pedir levantamento</button>
+        <label class="field-label"><span data-i18n="wd.amount">Valor a levantar (AOA)</span><input name="amount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
+        <label class="field-label"><span data-i18n="wd.iban">IBAN angolano (opcional para substituir o guardado)</span><input name="iban" type="text" minlength="25" maxlength="34" placeholder="AO06 0000 0000 0000 0000 0000 1" autocomplete="off" autocapitalize="characters"></label>
+        <p id="withdrawal-method-hint" class="fine-print" data-i18n="wd.hint">A MandaJá envia levantamentos para uma conta bancária com IBAN angolano. O pedido fica sujeito à aprovação do administrador; depois é processado pela MandaJá.</p>
+        <button class="btn primary wide" type="submit" data-i18n="wd.submit">Pedir levantamento</button>
       </form>
       <div id="withdrawals-list" class="card-list"></div>
     </section>
@@ -240,12 +246,12 @@
     <!-- DEPÓSITO -->
     <section id="screen-deposit" class="screen">
       <div class="screen-head">
-        <h2>Novo depósito</h2>
-        <p>Adicione o valor mensal da sua poupança.</p>
+        <h2 data-i18n="dep.title">Novo depósito</h2>
+        <p data-i18n="dep.sub">Adicione o valor mensal da sua poupança.</p>
       </div>
 
       <div class="panel deposit-panel">
-        <label class="field-label" for="amount-input">Valor a depositar</label>
+        <label class="field-label" for="amount-input" data-i18n="dep.amount">Valor a depositar</label>
         <div class="amount-box">
           <input id="amount-input" type="text" inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands>
           <span>AOA</span>
@@ -257,29 +263,29 @@
           <button type="button" data-amount="50000">50.000</button>
         </div>
         <div class="info-row">
-          <span>Método de pagamento</span>
+          <span data-i18n="dep.method">Método de pagamento</span>
           <strong>MandaJá · Multicaixa / Unitel Money</strong>
         </div>
-        <label class="field-label" for="deposit-goal">Associar a uma meta (opcional)</label>
-        <select id="deposit-goal" class="app-select"><option value="">Poupança geral</option></select>
+        <label class="field-label" for="deposit-goal" data-i18n="dep.goal">Associar a uma meta (opcional)</label>
+        <select id="deposit-goal" class="app-select"><option value="" data-i18n="dep.generalSavings">Poupança geral</option></select>
         <div class="info-row">
-          <span>Telemóvel associado</span>
+          <span data-i18n="dep.phone">Telemóvel associado</span>
           <strong id="deposit-phone">—</strong>
         </div>
-        <button id="deposit-btn" class="btn primary wide">Continuar para pagamento</button>
-        <p class="fine-print">Será encaminhado para o pagamento seguro da MandaJá. O saldo é actualizado automaticamente após confirmação.</p>
+        <button id="deposit-btn" class="btn primary wide" data-i18n="dep.submit">Continuar para pagamento</button>
+        <p class="fine-print" data-i18n="dep.note">Será encaminhado para o pagamento seguro da MandaJá. O saldo é actualizado automaticamente após confirmação.</p>
       </div>
     </section>
 
     <!-- EXTRATO -->
     <section id="screen-statement" class="screen">
       <div class="screen-head">
-        <h2>Extrato</h2>
-        <p>Histórico de depósitos e levantamentos.</p>
+        <h2 data-i18n="st.title">Extrato</h2>
+        <p data-i18n="st.sub">Histórico de depósitos e levantamentos.</p>
       </div>
       <div class="summary-strip">
-        <div><span>Total poupado</span><strong id="statement-total">0,00 AOA</strong></div>
-        <div><span>Confirmados</span><strong id="statement-confirmed">0</strong></div>
+        <div><span data-i18n="st.totalSaved">Total poupado</span><strong id="statement-total">0,00 AOA</strong></div>
+        <div><span data-i18n="st.confirmed">Confirmados</span><strong id="statement-confirmed">0</strong></div>
       </div>
       <div id="deposit-list" class="card-list"></div>
     </section>
@@ -291,98 +297,102 @@
           <div class="avatar big" id="profile-avatar">M</div>
           <h2 id="profile-name">—</h2>
           <p id="profile-email">—</p>
-          <span class="profile-role" id="profile-role">Poupança mensal</span>
+          <span class="profile-role" id="profile-role" data-i18n="pf.role">Poupança mensal</span>
         </div>
       </div>
 
       <div class="profile-stats">
-        <div><span>Saldo</span><strong id="profile-balance">0 AOA</strong></div>
-        <div><span>Depósitos</span><strong id="profile-deposits">0</strong></div>
-        <div><span>Levantamento</span><strong id="profile-days">—</strong></div>
+        <div><span data-i18n="pf.balance">Saldo</span><strong id="profile-balance">0 AOA</strong></div>
+        <div><span data-i18n="pf.deposits">Depósitos</span><strong id="profile-deposits">0</strong></div>
+        <div><span data-i18n="pf.withdrawal">Levantamento</span><strong id="profile-days">—</strong></div>
       </div>
 
-      <h3 class="group-title">A minha conta</h3>
+      <h3 class="group-title" data-i18n="pf.myAccount">A minha conta</h3>
       <div class="panel profile-panel">
         <button type="button" class="profile-row" data-edit="profile">
           <span class="row-ic"><svg class="ic"><use href="#i-user"/></svg></span>
-          <span class="row-body"><strong>Nome e contactos</strong><small id="profile-summary">—</small></span>
+          <span class="row-body"><strong data-i18n="pf.nameContacts">Nome e contactos</strong><small id="profile-summary">—</small></span>
           <span class="row-arrow">›</span>
         </button>
         <div class="profile-row static">
           <span class="row-ic"><svg class="ic"><use href="#i-edit"/></svg></span>
-          <span class="row-body"><strong>Telemóvel</strong><small id="profile-phone">—</small></span>
+          <span class="row-body"><strong data-i18n="pf.phone">Telemóvel</strong><small id="profile-phone">—</small></span>
         </div>
         <div class="profile-row static">
           <span class="row-ic"><svg class="ic"><use href="#i-calendar"/></svg></span>
-          <span class="row-body"><strong>Membro desde</strong><small id="profile-since">—</small></span>
+          <span class="row-body"><strong data-i18n="pf.memberSince">Membro desde</strong><small id="profile-since">—</small></span>
         </div>
       </div>
 
-      <h3 class="group-title">A minha poupança</h3>
+      <h3 class="group-title" data-i18n="pf.mySavings">A minha poupança</h3>
       <div class="panel profile-panel">
-        <div class="info-row"><span>Data de levantamento</span><strong id="profile-date">—</strong></div>
-        <div class="info-row"><span>Método</span><strong id="profile-method">—</strong></div>
-        <div class="info-row"><span>Total poupado</span><strong id="profile-total">0 AOA</strong></div>
+        <div class="info-row"><span data-i18n="pf.withdrawalDate">Data de levantamento</span><strong id="profile-date">—</strong></div>
+        <div class="info-row"><span data-i18n="pf.method">Método</span><strong id="profile-method">—</strong></div>
+        <div class="info-row"><span data-i18n="pf.totalSaved">Total poupado</span><strong id="profile-total">0 AOA</strong></div>
       </div>
 
-      <h3 class="group-title">Preferências</h3>
+      <h3 class="group-title" data-i18n="pf.preferences">Preferências</h3>
       <div class="panel profile-panel">
         <label class="pref-row">
-          <span><strong>Tema da aplicação</strong><small>Escolha entre aparência clara e escura</small></span>
-          <select id="theme-select" class="app-select theme-select" aria-label="Tema da aplicação"><option value="light">Claro</option><option value="dark">Escuro</option></select>
+          <span><strong data-i18n="pf.language">Idioma</strong><small data-i18n="pf.languageDesc">Escolha entre Português e Inglês</small></span>
+          <select id="lang-select" class="app-select theme-select" aria-label="Idioma" data-i18n-aria-label="pf.language"><option value="pt">Português</option><option value="en">English</option></select>
         </label>
         <label class="pref-row">
-          <span><strong>Notificações na app</strong><small>Avisos de depósitos e lembretes</small></span>
+          <span><strong data-i18n="pf.theme">Tema da aplicação</strong><small data-i18n="pf.themeDesc">Escolha entre aparência clara e escura</small></span>
+          <select id="theme-select" class="app-select theme-select" aria-label="Tema da aplicação" data-i18n-aria-label="pf.theme"><option value="light" data-i18n="pf.themeLight">Claro</option><option value="dark" data-i18n="pf.themeDark">Escuro</option></select>
+        </label>
+        <label class="pref-row">
+          <span><strong data-i18n="pf.inapp">Notificações na app</strong><small data-i18n="pf.inappDesc">Avisos de depósitos e lembretes</small></span>
           <input type="checkbox" id="pref-inapp">
         </label>
         <label class="pref-row">
-          <span><strong>E-mails de lembrete</strong><small>Aviso mensal para fazer o depósito</small></span>
+          <span><strong data-i18n="pf.email">E-mails de lembrete</strong><small data-i18n="pf.emailDesc">Aviso mensal para fazer o depósito</small></span>
           <input type="checkbox" id="pref-email">
         </label>
         <label class="pref-row">
-          <span><strong>Sons de notificação</strong><small>Som diferente para depósitos, levantamentos e outros avisos</small></span>
+          <span><strong data-i18n="pf.sounds">Sons de notificação</strong><small data-i18n="pf.soundsDesc">Som diferente para depósitos, levantamentos e outros avisos</small></span>
           <input type="checkbox" id="pref-sounds">
         </label>
-        <p class="fine-print">As alterações são guardadas automaticamente.</p>
+        <p class="fine-print" data-i18n="pf.autoSave">As alterações são guardadas automaticamente.</p>
       </div>
 
-      <h3 class="group-title">Calendário</h3>
+      <h3 class="group-title" data-i18n="pf.schedule">Calendário</h3>
       <form id="schedule-form" class="panel schedule-panel">
-        <p class="fine-print schedule-intro">Defina uma vez o seu dia de depósito e a data em que pretende levantar. Para alterar depois, envie um pedido à equipa.</p>
-        <label class="field-label">Dia mensal do depósito<select class="app-select" name="depositDayOfMonth" id="user-deposit-day" required></select></label>
-        <label class="field-label">Data pretendida para levantamento<input type="date" name="withdrawalDate" required></label>
-        <button class="btn secondary wide" type="submit" id="schedule-save">Guardar calendário</button>
+        <p class="fine-print schedule-intro" data-i18n="pf.scheduleIntro">Defina uma vez o seu dia de depósito e a data em que pretende levantar. Para alterar depois, envie um pedido à equipa.</p>
+        <label class="field-label"><span data-i18n="pf.depositDayLabel">Dia mensal do depósito</span><select class="app-select" name="depositDayOfMonth" id="user-deposit-day" required></select></label>
+        <label class="field-label"><span data-i18n="pf.withdrawalDateLabel">Data pretendida para levantamento</span><input type="date" name="withdrawalDate" required></label>
+        <button class="btn secondary wide" type="submit" id="schedule-save" data-i18n="pf.saveSchedule">Guardar calendário</button>
         <p id="schedule-status" class="fine-print" aria-live="polite"></p>
       </form>
 
-      <h3 class="group-title">Segurança</h3>
+      <h3 class="group-title" data-i18n="pf.security">Segurança</h3>
       <div class="panel profile-panel">
         <button type="button" class="profile-row" id="change-password-btn">
           <span class="row-ic"><svg class="ic"><use href="#i-lock"/></svg></span>
-          <span class="row-body"><strong>Alterar palavra-passe</strong><small>Actualize a sua palavra-passe de acesso</small></span>
+          <span class="row-body"><strong data-i18n="pf.changePassword">Alterar palavra-passe</strong><small data-i18n="pf.changePasswordDesc">Actualize a sua palavra-passe de acesso</small></span>
           <span class="row-arrow">›</span>
         </button>
       </div>
-      <div class="panel profile-panel push-panel"><button type="button" id="enable-push" class="btn secondary wide">Activar notificações push</button><p class="fine-print">Receba avisos mesmo com a aplicação fechada. É necessária a configuração VAPID no servidor.</p></div>
-      <p class="legal-link"><a href="/legal">Política de privacidade e termos de utilização</a></p>
+      <div class="panel profile-panel push-panel"><button type="button" id="enable-push" class="btn secondary wide" data-i18n="pf.enablePush">Activar notificações push</button><p class="fine-print" data-i18n="pf.pushNote">Receba avisos mesmo com a aplicação fechada. É necessária a configuração VAPID no servidor.</p></div>
+      <p class="legal-link"><a href="/legal" data-i18n="pf.legal">Política de privacidade e termos de utilização</a></p>
 
-      <button id="admin-link" class="btn secondary wide" hidden>Abrir painel administrativo</button>
-      <button id="logout-btn" class="btn ghost wide">Terminar sessão</button>
+      <button id="admin-link" class="btn secondary wide" hidden data-i18n="pf.adminLink">Abrir painel administrativo</button>
+      <button id="logout-btn" class="btn ghost wide" data-i18n="pf.logout">Terminar sessão</button>
     </section>
   </main>
 
   <nav class="bottom-nav">
-    <button data-go="home" class="active"><svg class="ic"><use href="#i-home"/></svg><span>Início</span></button>
-    <button data-go="deposit"><svg class="ic"><use href="#i-deposit"/></svg><span>Depositar</span></button>
-    <button data-go="statement"><svg class="ic"><use href="#i-list"/></svg><span>Extrato</span></button>
-    <button data-go="goals"><svg class="ic"><use href="#i-chart"/></svg><span>Metas</span></button>
-    <button data-go="profile"><svg class="ic"><use href="#i-user"/></svg><span>Perfil</span></button>
+    <button data-go="home" class="active"><svg class="ic"><use href="#i-home"/></svg><span data-i18n="nav.home">Início</span></button>
+    <button data-go="deposit"><svg class="ic"><use href="#i-deposit"/></svg><span data-i18n="nav.deposit">Depositar</span></button>
+    <button data-go="statement"><svg class="ic"><use href="#i-list"/></svg><span data-i18n="nav.statement">Extrato</span></button>
+    <button data-go="goals"><svg class="ic"><use href="#i-chart"/></svg><span data-i18n="nav.goals">Metas</span></button>
+    <button data-go="profile"><svg class="ic"><use href="#i-user"/></svg><span data-i18n="nav.profile">Perfil</span></button>
   </nav>
 </div>
 
 <div id="modal" class="modal" hidden>
   <div class="modal-card">
-    <div class="modal-head"><strong id="modal-title">—</strong><button type="button" id="modal-close" aria-label="Fechar"><svg class="ic"><use href="#i-close"/></svg></button></div>
+    <div class="modal-head"><strong id="modal-title">—</strong><button type="button" id="modal-close" aria-label="Fechar" data-i18n-aria-label="modal.close"><svg class="ic"><use href="#i-close"/></svg></button></div>
     <form id="modal-form"></form>
     <div id="modal-error" class="form-error" hidden></div>
   </div>
@@ -391,6 +401,7 @@
 <div id="toast" class="toast" hidden></div>
 <div id="loading" class="loading-overlay" hidden><svg class="ic spin"><use href="#i-spinner"/></svg></div>
 
+<script src="/i18n.js" defer></script>
 <script src="/app.js" defer></script>
 </body>
 </html>

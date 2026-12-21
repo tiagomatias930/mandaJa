@@ -1,35 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { LANG_KEY, landingTranslations } from './translations';
 import './landing.css';
-
-const TESTIMONIALS = [
-  {
-    initials: 'CM',
-    avatarClass: 'a1',
-    name: 'Carlos Mendes',
-    role: 'Engenheiro',
-    quote: 'A MandaJá mudou a forma como organizo a minha poupança mensal. Consigo acompanhar cada depósito confirmado em segundos.',
-    date: 'Outubro, 2026',
-  },
-  {
-    initials: 'AF',
-    avatarClass: 'a2',
-    name: 'Ana Ferreira',
-    role: 'Empreendedora',
-    quote: 'Gosto muito da simplicidade da aplicação e das metas. Recebo notificações assim que um pagamento entra na carteira.',
-    date: 'Novembro, 2026',
-  },
-  {
-    initials: 'JS',
-    avatarClass: 'a3',
-    name: 'João Silva',
-    role: 'Consultor',
-    quote: 'A melhor experiência de poupança em kwanzas que já utilizei. Levantamentos organizados e tudo transparente no extrato.',
-    date: 'Dezembro, 2026',
-  },
-];
 
 function Sparkle({ size = 20, className = '' }) {
   return (
@@ -46,12 +20,72 @@ function Sparkle({ size = 20, className = '' }) {
   );
 }
 
+const FEATURE_ICONS = [
+  {
+    badge: 'blue',
+    icon: (
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+      </svg>
+    ),
+  },
+  {
+    badge: 'cyan',
+    icon: (
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 17l6-6 4 4 8-8" />
+        <path d="M17 7h4v4" />
+      </svg>
+    ),
+  },
+  {
+    badge: 'holo',
+    icon: (
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="2" y="5" width="20" height="14" rx="3" />
+        <path d="M2 10h20" />
+      </svg>
+    ),
+  },
+  {
+    badge: 'green',
+    icon: (
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="6" y="2" width="12" height="20" rx="3" />
+        <path d="M11 18h2" />
+      </svg>
+    ),
+  },
+];
+
 export default function LandingPage() {
+  const [lang, setLang] = useState('pt');
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(1);
 
-  const prev = () => setActiveIndex((i) => (i - 1 + TESTIMONIALS.length) % TESTIMONIALS.length);
-  const next = () => setActiveIndex((i) => (i + 1) % TESTIMONIALS.length);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(LANG_KEY);
+      if (saved === 'en' || saved === 'pt') {
+        setLang(saved);
+        document.documentElement.lang = saved === 'en' ? 'en' : 'pt-AO';
+      }
+    } catch {}
+  }, []);
+
+  const changeLang = (next) => {
+    setLang(next);
+    document.documentElement.lang = next === 'en' ? 'en' : 'pt-AO';
+    try {
+      window.localStorage.setItem(LANG_KEY, next);
+    } catch {}
+  };
+
+  const t = landingTranslations[lang];
+  const testimonials = t.testimonials.items;
+
+  const prev = () => setActiveIndex((i) => (i - 1 + testimonials.length) % testimonials.length);
+  const next = () => setActiveIndex((i) => (i + 1) % testimonials.length);
 
   return (
     <div className="lp-root">
@@ -63,19 +97,37 @@ export default function LandingPage() {
             <div>Manda<span>Já</span></div>
           </Link>
 
-          <nav className={`lp-nav${menuOpen ? ' open' : ''}`} aria-label="Navegação principal">
-            <a href="#inicio" className="active" onClick={() => setMenuOpen(false)}>Início</a>
-            <a href="#funcionalidades" onClick={() => setMenuOpen(false)}>Funcionalidades</a>
-            <a href="#como-funciona" onClick={() => setMenuOpen(false)}>Como funciona</a>
-            <a href="#depoimentos" onClick={() => setMenuOpen(false)}>Depoimentos</a>
+          <nav className={`lp-nav${menuOpen ? ' open' : ''}`} aria-label={t.nav.ariaMain}>
+            <a href="#inicio" className="active" onClick={() => setMenuOpen(false)}>{t.nav.home}</a>
+            <a href="#funcionalidades" onClick={() => setMenuOpen(false)}>{t.nav.features}</a>
+            <a href="#como-funciona" onClick={() => setMenuOpen(false)}>{t.nav.howItWorks}</a>
+            <a href="#depoimentos" onClick={() => setMenuOpen(false)}>{t.nav.testimonials}</a>
           </nav>
 
           <div className="lp-header-actions">
-            <Link href="/application" className="lp-btn-outline">Abrir App</Link>
+            <div className="lp-lang-switch" role="group" aria-label={t.nav.ariaLang}>
+              <button
+                type="button"
+                className={lang === 'pt' ? 'active' : ''}
+                onClick={() => changeLang('pt')}
+                aria-pressed={lang === 'pt'}
+              >
+                PT
+              </button>
+              <button
+                type="button"
+                className={lang === 'en' ? 'active' : ''}
+                onClick={() => changeLang('en')}
+                aria-pressed={lang === 'en'}
+              >
+                EN
+              </button>
+            </div>
+            <Link href="/application" className="lp-btn-outline">{t.nav.openApp}</Link>
             <button
               type="button"
               className="lp-menu-toggle"
-              aria-label="Abrir menu"
+              aria-label={t.nav.ariaMenu}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((o) => !o)}
             >
@@ -103,25 +155,24 @@ export default function LandingPage() {
         <div className="lp-container lp-hero-grid">
           <div>
             <h1 className="lp-hero-title">
-              Poupe com a<br />
-              <span className="lp-highlight-pill">MandaJá</span> e viva<br />
-              os seus planos
+              {t.hero.titleLine1}<br />
+              <span className="lp-highlight-pill">{t.hero.titleHighlight}</span>{t.hero.titleLine2After}<br />
+              {t.hero.titleLine3}
             </h1>
-            <p className="lp-hero-copy">
-              A solução mais simples para gerir a sua poupança mensal em kwanzas,
-              acompanhar metas e solicitar levantamentos com total segurança.
-            </p>
+            <p className="lp-hero-copy">{t.hero.copy}</p>
             <div className="lp-hero-ctas">
-              <Link href="/application" className="lp-btn-primary">Abrir a carteira</Link>
-              <a href="#como-funciona" className="lp-btn-text">Como funciona <span aria-hidden="true">→</span></a>
+              <Link href="/application" className="lp-btn-primary">{t.hero.ctaPrimary}</Link>
+              <a href="#como-funciona" className="lp-btn-text">{t.hero.ctaSecondary} <span aria-hidden="true">→</span></a>
             </div>
           </div>
 
-          <div className="lp-hero-visual" aria-label="Cartão digital MandaJá">
+          <div className="lp-hero-visual" aria-label={t.hero.cardAria}>
             <div className="lp-hero-ring" aria-hidden="true" />
             <div className="lp-hero-dot-lg" aria-hidden="true" />
             <div className="lp-hero-dot-sm" aria-hidden="true" />
-            <div className="lp-hero-stamp" aria-hidden="true">poupança<br />segura<br />AOA</div>
+            <div className="lp-hero-stamp" aria-hidden="true">
+              {t.hero.stampLine1}<br />{t.hero.stampLine2}<br />{t.hero.stampLine3}
+            </div>
             <Sparkle size={22} className="lp-sparkle lp-sparkle-hero-1" />
             <Sparkle size={18} className="lp-sparkle lp-sparkle-hero-2" />
             <Sparkle size={16} className="lp-sparkle lp-sparkle-hero-3" />
@@ -140,13 +191,13 @@ export default function LandingPage() {
               </div>
 
               <div className="lp-card-middle">
-                <span className="lp-card-label">Titular da carteira</span>
-                <span className="lp-card-name">O SEU NOME</span>
+                <span className="lp-card-label">{t.hero.cardHolderLabel}</span>
+                <span className="lp-card-name">{t.hero.cardHolderName}</span>
               </div>
 
               <div className="lp-card-bottom">
                 <div>
-                  <span className="lp-card-label">Carteira poupança</span>
+                  <span className="lp-card-label">{t.hero.cardNumberLabel}</span>
                   <div className="lp-card-number">1234 5678 9101</div>
                 </div>
                 <span className="lp-card-currency">AOA</span>
@@ -157,13 +208,13 @@ export default function LandingPage() {
       </section>
 
       {/* Trusted By & Stats */}
-      <section className="lp-trust-section" aria-label="Parceiros e indicadores">
+      <section className="lp-trust-section" aria-label={t.trust.aria}>
         <div className="lp-container">
           <div className="lp-trust-bar">
             <div className="lp-trust-row">
               <div className="lp-trust-label">
                 <Sparkle size={16} />
-                <span>Ecossistema</span>
+                <span>{t.trust.label}</span>
                 <span className="arrow" aria-hidden="true" />
               </div>
               <div className="lp-partners">
@@ -177,22 +228,12 @@ export default function LandingPage() {
           </div>
 
           <div className="lp-stats-grid">
-            <div className="lp-stat-pill">
-              <strong>100%</strong>
-              <span>Digital &amp;<br />seguro</span>
-            </div>
-            <div className="lp-stat-pill">
-              <strong>24/7</strong>
-              <span>Acesso à<br />carteira</span>
-            </div>
-            <div className="lp-stat-pill">
-              <strong>AOA</strong>
-              <span>Moeda<br />local</span>
-            </div>
-            <div className="lp-stat-pill">
-              <strong>0%</strong>
-              <span>Burocracia<br />no acesso</span>
-            </div>
+            {t.trust.stats.map((stat) => (
+              <div key={stat.value} className="lp-stat-pill">
+                <strong>{stat.value}</strong>
+                <span>{stat.line1}<br />{stat.line2}</span>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -201,11 +242,10 @@ export default function LandingPage() {
       <section className="lp-features-section" id="funcionalidades">
         <div className="lp-container">
           <div className="lp-section-head">
-            <h2 className="lp-section-title">O que <span className="accent">oferecemos?</span></h2>
-            <p className="lp-section-sub">
-              A melhor solução para gerir a sua poupança mensal, acompanhar cada movimento
-              e atingir os seus objectivos sem complicações.
-            </p>
+            <h2 className="lp-section-title">
+              {t.features.titleBefore}<span className="accent">{t.features.titleAccent}</span>
+            </h2>
+            <p className="lp-section-sub">{t.features.sub}</p>
           </div>
         </div>
 
@@ -234,48 +274,15 @@ export default function LandingPage() {
 
           <div className="lp-container">
             <div className="lp-features-grid">
-              <article className="lp-feature-card">
-                <div className="lp-feature-badge blue">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-                  </svg>
-                </div>
-                <h3>Depósitos</h3>
-                <p>Depósitos rápidos e confirmados via MandaJá em kwanzas.</p>
-              </article>
-
-              <article className="lp-feature-card">
-                <div className="lp-feature-badge cyan">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 17l6-6 4 4 8-8" />
-                    <path d="M17 7h4v4" />
-                  </svg>
-                </div>
-                <h3>Metas</h3>
-                <p>Defina objectivos e acompanhe a evolução todos os meses.</p>
-              </article>
-
-              <article className="lp-feature-card">
-                <div className="lp-feature-badge holo">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="2" y="5" width="20" height="14" rx="3" />
-                    <path d="M2 10h20" />
-                  </svg>
-                </div>
-                <h3>Levantamentos</h3>
-                <p>Peça levantamentos directos para o seu IBAN com transparência.</p>
-              </article>
-
-              <article className="lp-feature-card">
-                <div className="lp-feature-badge green">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="6" y="2" width="12" height="20" rx="3" />
-                    <path d="M11 18h2" />
-                  </svg>
-                </div>
-                <h3>App Mobile</h3>
-                <p>Instale no telemóvel como PWA e aceda de qualquer lugar.</p>
-              </article>
+              {t.features.items.map((item, idx) => (
+                <article key={item.title} className="lp-feature-card">
+                  <div className={`lp-feature-badge ${FEATURE_ICONS[idx].badge}`}>
+                    {FEATURE_ICONS[idx].icon}
+                  </div>
+                  <h3>{item.title}</h3>
+                  <p>{item.desc}</p>
+                </article>
+              ))}
             </div>
           </div>
         </div>
@@ -286,14 +293,10 @@ export default function LandingPage() {
         <div className="lp-container lp-mobile-grid">
           <div className="lp-mobile-copy">
             <h2>
-              Gira a sua <span>poupança</span><br />
-              através da app mobile
+              {t.mobile.titleBefore}<span>{t.mobile.titleAccent}</span><br />
+              {t.mobile.titleAfter}
             </h2>
-            <p>
-              Uma aplicação leve, rápida e pensada para o dia a dia em Angola.
-              Consulte o saldo, veja o extrato, acompanhe metas e receba alertas
-              em tempo real no seu telemóvel.
-            </p>
+            <p>{t.mobile.copy}</p>
             <div className="lp-store-buttons">
               <Link href="/application" className="lp-store-btn">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -301,8 +304,8 @@ export default function LandingPage() {
                   <path d="M8 21h8M12 17v4" />
                 </svg>
                 <span>
-                  <small>Aceder agora</small>
-                  <strong>Abrir na Web</strong>
+                  <small>{t.mobile.webSmall}</small>
+                  <strong>{t.mobile.webStrong}</strong>
                 </span>
               </Link>
               <Link href="/application" className="lp-store-btn">
@@ -311,14 +314,14 @@ export default function LandingPage() {
                   <path d="M12 6v7m0 0-3-3m3 3 3-3" />
                 </svg>
                 <span>
-                  <small>Aplicação PWA</small>
-                  <strong>Instalar App</strong>
+                  <small>{t.mobile.pwaSmall}</small>
+                  <strong>{t.mobile.pwaStrong}</strong>
                 </span>
               </Link>
             </div>
           </div>
 
-          <div className="lp-phone-stage" aria-label="Pré-visualização da aplicação MandaJá">
+          <div className="lp-phone-stage" aria-label={t.mobile.previewAria}>
             <div className="lp-phone-backdrop" aria-hidden="true" />
             <svg className="lp-phone-swirl" viewBox="0 0 460 240" fill="none" aria-hidden="true">
               <path
@@ -352,25 +355,25 @@ export default function LandingPage() {
               <div className="lp-phone-screen">
                 <div className="lp-phone-notch" />
                 <div className="lp-phone-header">
-                  <span>Olá, <strong>Carlos</strong></span>
+                  <span>{t.mobile.hello} <strong>Carlos</strong></span>
                   <span className="lp-phone-avatar">C</span>
                 </div>
                 <div className="lp-mini-balance">
-                  <span>Saldo disponível</span>
+                  <span>{t.mobile.balanceLabel}</span>
                   <strong>245.000,00 <small>AOA</small></strong>
-                  <small>✓ 6 depósitos confirmados</small>
+                  <small>{t.mobile.depositsConfirmed}</small>
                 </div>
                 <div className="lp-mini-actions">
-                  <div><i>↓</i>Depositar</div>
-                  <div><i>≡</i>Extrato</div>
-                  <div><i>↗</i>Metas</div>
-                  <div><i>↑</i>Levantar</div>
+                  <div><i>↓</i>{t.mobile.actions[0]}</div>
+                  <div><i>≡</i>{t.mobile.actions[1]}</div>
+                  <div><i>↗</i>{t.mobile.actions[2]}</div>
+                  <div><i>↑</i>{t.mobile.actions[3]}</div>
                 </div>
                 <div className="lp-mini-tx">
                   <span className="lp-mini-tx-ic">✓</span>
                   <div>
-                    <b>Depósito mensal</b>
-                    <small>Confirmado via MandaJá</small>
+                    <b>{t.mobile.txTitle}</b>
+                    <small>{t.mobile.txSub}</small>
                   </div>
                   <span>+50.000</span>
                 </div>
@@ -379,7 +382,7 @@ export default function LandingPage() {
 
             <div className="lp-float-pill bottom-left">
               <i>✓</i>
-              <span>Depósito confirmado</span>
+              <span>{t.mobile.floatConfirmed}</span>
             </div>
           </div>
         </div>
@@ -396,8 +399,8 @@ export default function LandingPage() {
                   <span style={{ fontSize: 11, fontWeight: 800, color: '#2f6bff' }}>MandaJá</span>
                 </div>
                 <div>
-                  <span className="lp-banner-card-label">Meta principal</span>
-                  <span className="lp-banner-card-name">FUNDO DE RESERVA</span>
+                  <span className="lp-banner-card-label">{t.banner.frontLabel}</span>
+                  <span className="lp-banner-card-name">{t.banner.frontName}</span>
                 </div>
                 <div className="lp-card-bottom">
                   <span className="lp-banner-card-num">1234 5678 9101</span>
@@ -407,11 +410,11 @@ export default function LandingPage() {
 
               <div className="lp-banner-card back">
                 <div className="lp-card-top">
-                  <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.9 }}>Carteira Digital</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.9 }}>{t.banner.backTop}</span>
                 </div>
                 <div>
-                  <span className="lp-banner-card-label">Titular</span>
-                  <span className="lp-banner-card-name">POUPANÇA MENSAL</span>
+                  <span className="lp-banner-card-label">{t.banner.backLabel}</span>
+                  <span className="lp-banner-card-name">{t.banner.backName}</span>
                 </div>
                 <div className="lp-card-bottom">
                   <span className="lp-banner-card-num">5678 9012 3456</span>
@@ -424,16 +427,13 @@ export default function LandingPage() {
 
             <div className="lp-banner-copy">
               <h2>
-                Crie a sua própria<br />
-                <span>meta de poupança</span>
+                {t.banner.titleLine1}<br />
+                <span>{t.banner.titleAccent}</span>
               </h2>
-              <p>
-                Planeie os seus objectivos financeiros, acompanhe cada depósito
-                confirmado e tenha controlo total sobre os seus levantamentos.
-              </p>
+              <p>{t.banner.copy}</p>
               <div className="lp-banner-ctas">
-                <Link href="/application" className="lp-btn-primary">Começar agora</Link>
-                <a href="#como-funciona" className="lp-btn-text light">Como funciona <span aria-hidden="true">→</span></a>
+                <Link href="/application" className="lp-btn-primary">{t.banner.ctaPrimary}</Link>
+                <a href="#como-funciona" className="lp-btn-text light">{t.banner.ctaSecondary} <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </div>
@@ -445,21 +445,19 @@ export default function LandingPage() {
         <div className="lp-container">
           <div className="lp-section-head">
             <h2 className="lp-section-title">
-              O que os nossos<br />
-              <span className="accent">Clientes</span> dizem
+              {t.testimonials.titleLine1}<br />
+              <span className="accent">{t.testimonials.titleAccent}</span>{t.testimonials.titleAfter}
             </h2>
-            <p className="lp-section-sub">
-              A experiência de quem poupa com regularidade e confiança na MandaJá.
-            </p>
+            <p className="lp-section-sub">{t.testimonials.sub}</p>
           </div>
 
           <div className="lp-carousel-wrap">
-            <button type="button" className="lp-carousel-btn" onClick={prev} aria-label="Depoimento anterior">
+            <button type="button" className="lp-carousel-btn" onClick={prev} aria-label={t.testimonials.prevAria}>
               ←
             </button>
 
             <div className="lp-testimonials-grid">
-              {TESTIMONIALS.map((item, idx) => (
+              {testimonials.map((item, idx) => (
                 <article
                   key={item.name}
                   className={`lp-testimonial-card${idx === activeIndex ? ' active' : ''}`}
@@ -478,19 +476,19 @@ export default function LandingPage() {
               ))}
             </div>
 
-            <button type="button" className="lp-carousel-btn" onClick={next} aria-label="Próximo depoimento">
+            <button type="button" className="lp-carousel-btn" onClick={next} aria-label={t.testimonials.nextAria}>
               →
             </button>
           </div>
 
-          <div className="lp-dots" role="tablist" aria-label="Selecionar depoimento">
-            {TESTIMONIALS.map((item, idx) => (
+          <div className="lp-dots" role="tablist" aria-label={t.testimonials.tabListAria}>
+            {testimonials.map((item, idx) => (
               <button
                 key={item.name}
                 type="button"
                 role="tab"
                 aria-selected={idx === activeIndex}
-                aria-label={`Ver depoimento de ${item.name}`}
+                aria-label={`${t.testimonials.viewAria} ${item.name}`}
                 className={`lp-dot${idx === activeIndex ? ' active' : ''}`}
                 onClick={() => setActiveIndex(idx)}
               />
@@ -508,31 +506,28 @@ export default function LandingPage() {
                 <img src="/logo.png" alt="MandaJá" />
                 <div>Manda<span>Já</span></div>
               </Link>
-              <p>
-                A sua carteira digital de poupança em kwanzas. Simples, segura
-                e sempre disponível no seu telemóvel.
-              </p>
+              <p>{t.footer.copy}</p>
             </div>
 
             <div className="lp-footer-right">
               <div className="lp-footer-links">
-                <a href="#inicio">Início</a>
-                <a href="#funcionalidades">Funcionalidades</a>
-                <a href="#como-funciona">Como funciona</a>
-                <Link href="/application">Aplicação</Link>
+                <a href="#inicio">{t.nav.home}</a>
+                <a href="#funcionalidades">{t.nav.features}</a>
+                <a href="#como-funciona">{t.nav.howItWorks}</a>
+                <Link href="/application">{t.footer.app}</Link>
               </div>
-              <div className="lp-footer-socials" aria-label="Contactos e rotas">
-                <Link href="/application" className="lp-social-btn" title="Abrir App">A</Link>
-                <Link href="/legal" className="lp-social-btn" title="Termos e Privacidade">§</Link>
+              <div className="lp-footer-socials" aria-label={t.nav.ariaMain}>
+                <Link href="/application" className="lp-social-btn" title={t.footer.openAppTitle}>A</Link>
+                <Link href="/legal" className="lp-social-btn" title={t.footer.legalTitle}>§</Link>
               </div>
             </div>
           </div>
 
           <div className="lp-footer-bottom">
-            <span>Copyright © 2026 MandaJá. Todos os direitos reservados.</span>
+            <span>{t.footer.copyright}</span>
             <div className="lp-footer-legal">
-              <Link href="/legal">Termos</Link>
-              <Link href="/legal">Privacidade</Link>
+              <Link href="/legal">{t.footer.terms}</Link>
+              <Link href="/legal">{t.footer.privacy}</Link>
             </div>
           </div>
         </div>

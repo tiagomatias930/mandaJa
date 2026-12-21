@@ -1,8 +1,8 @@
 'use strict';
 
-const CACHE = 'mandaja-v9';
+const CACHE = 'mandaja-v10';
 const SHELL = [
-  '/application', '/index.html', '/styles.css', '/app.js',
+  '/application', '/index.html', '/styles.css', '/i18n.js', '/app.js',
   '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/logo.png',
   '/toqueGeral.mp3', '/toqueSaque.mp3', '/toqueManda-ja.wav',
 ];

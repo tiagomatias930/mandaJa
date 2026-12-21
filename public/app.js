@@ -598,13 +598,26 @@ function renderGoals() {
     return `<div class="list-item"><div class="list-main"><strong>${esc(g.name)}</strong><small>${money(g.savedAmount)} / ${money(g.targetAmount)} AOA · ${money(g.contributionAmount)} ${period}</small><div class="goal-progress"><span style="width:${pct}%"></span></div></div><strong>${pct}%</strong></div>`;
   }).join('') : '<div class="empty">Ainda não criou metas.</div>';
   const select = $('#deposit-goal');
-  if (select) select.innerHTML = '<option value="">Poupança geral</option>' + state.goals.filter((g) => g.status === 'active').map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
+  if (select) select.innerHTML = `<option value="">${esc(window.MandaJaI18n?.t('dep.generalSavings', 'Poupança geral') || 'Poupança geral')}</option>` + state.goals.filter((g) => g.status === 'active').map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
+}
+
+function getWithdrawalLabels() {
+  const tr = (k, fb) => window.MandaJaI18n?.t(k, fb) || fb;
+  return {
+    pending: tr('wd.statusPending', 'A aguardar aprovação'),
+    submitting: tr('wd.statusSubmitting', 'A confirmar com a MandaJá'),
+    processing: tr('wd.statusProcessing', 'A aguardar o banco'),
+    paid: tr('wd.statusPaid', 'Pago'),
+    approved: tr('wd.statusApproved', 'Aprovado'),
+    rejected: tr('wd.statusRejected', 'Recusado'),
+    failed: tr('wd.statusFailed', 'Em verificação pela MandaJá'),
+  };
 }
 
 function renderWithdrawals() {
   const list = $('#withdrawals-list');
   if (!list) return;
-  const labels = { pending: 'A aguardar aprovação', submitting: 'A confirmar com a MandaJá', processing: 'A aguardar o banco', paid: 'Pago', approved: 'Aprovado', rejected: 'Recusado', failed: 'Em verificação pela MandaJá' };
+  const labels = getWithdrawalLabels();
   list.innerHTML = state.withdrawals.length ? [...state.withdrawals].reverse().map((w) => `<div class="list-item"><div class="list-main"><strong>${money(w.amount)} AOA · ${labels[w.status] || w.status}</strong><small>${esc(dateFmt(w.statusDatetime || w.reviewedAt || w.createdAt))}${w.ibanMasked ? ` · ${esc(w.ibanMasked)}` : ''}${w.reason ? ` · ${esc(w.reason)}` : ''}</small></div></div>`).join('') : '<div class="empty">Ainda não pediu levantamentos.</div>';
 }
 
@@ -622,7 +635,7 @@ function itemHtml(deposit) {
 }
 
 function withdrawalHistoryHtml(withdrawal) {
-  const labels = { pending: 'A aguardar aprovação', submitting: 'A confirmar com a MandaJá', processing: 'A aguardar o banco', paid: 'Pago', approved: 'Aprovado', rejected: 'Recusado', failed: 'Em verificação pela MandaJá' };
+  const labels = getWithdrawalLabels();
   const date = withdrawal.statusDatetime || withdrawal.reviewedAt || withdrawal.createdAt;
   const statusClass = withdrawal.status === 'paid' ? 'accepted' : ['rejected', 'failed'].includes(withdrawal.status) ? 'rejected' : 'pending';
   return `<div class="list-item">
@@ -760,7 +773,7 @@ async function doDeposit() {
   loading(true);
   try {
     const result = await api('/api/deposits', { method: 'POST', body: { amount, goalId: $('#deposit-goal')?.value || undefined } });
-    toast('A abrir o pagamento seguro da MandaJá…', 'ok');
+    toast(window.MandaJaI18n?.t('toast.openingPayment', 'A abrir o pagamento seguro da MandaJá…') || 'A abrir o pagamento seguro da MandaJá…', 'ok');
     input.value = '';
     $$('.amount-chips button').forEach((b) => b.classList.remove('active'));
     window.location.href = result.checkoutUrl;
@@ -908,6 +921,19 @@ function bind() {
     localStorage.setItem(THEME_KEY, event.target.value);
     applyTheme(event.target.value);
   });
+  $('#lang-select')?.addEventListener('change', (event) => {
+    window.MandaJaI18n?.setLang(event.target.value);
+  });
+  $$('[data-lang-btn]').forEach((btn) => {
+    btn.addEventListener('click', () => window.MandaJaI18n?.setLang(btn.dataset.langBtn));
+  });
+  window.addEventListener('mandaja:langchange', () => {
+    if (state.me) {
+      renderGoals();
+      renderWithdrawals();
+      renderDeposits();
+    }
+  });
   $('#change-password-btn').addEventListener('click', () => openModal('password'));
   $('#modal-close').addEventListener('click', closeModal);
   $('#modal').addEventListener('click', (event) => { if (event.target.id === 'modal') closeModal(); });
@@ -1007,10 +1033,10 @@ if (['home', 'deposit', 'statement', 'profile', 'goals', 'withdrawals'].includes
   state.deepLinkScreen = screenParam;
 }
 if (params.get('deposit') === 'success') {
-  toast('Pagamento confirmado! O saldo está a ser actualizado.', 'ok');
+  toast(window.MandaJaI18n?.t('toast.depositSuccess', 'Pagamento confirmado! O saldo está a ser actualizado.') || 'Pagamento confirmado! O saldo está a ser actualizado.', 'ok');
   history.replaceState({}, '', '/application');
 } else if (params.get('deposit') === 'failure') {
-  toast('O pagamento não foi concluído.', 'error');
+  toast(window.MandaJaI18n?.t('toast.depositFailure', 'O pagamento não foi concluído.') || 'O pagamento não foi concluído.', 'error');
   history.replaceState({}, '', '/application');
 }
 

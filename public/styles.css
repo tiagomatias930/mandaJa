@@ -24,6 +24,11 @@
 :root[data-theme="dark"] button.profile-row:hover { background:#202d46; }
 :root[data-theme="dark"] .row-arrow { color:#aab7d0; }
 .theme-select { width:112px!important; min-height:40px!important; }
+.auth-topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.app-lang-switch { display:inline-flex; align-items:center; padding:3px; border-radius:999px; background:#f2f5fc; border:1px solid var(--line); }
+.app-lang-switch button { border:0; background:transparent; color:var(--muted); font-size:11px; font-weight:800; letter-spacing:.04em; padding:6px 10px; border-radius:999px; cursor:pointer; }
+.app-lang-switch button.active { background:var(--blue); color:#fff; }
+:root[data-theme="dark"] .app-lang-switch { background:#131d30; border-color:var(--line); }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; padding: 0; }

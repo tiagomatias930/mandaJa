@@ -1,0 +1,410 @@
+'use strict';
+
+(function () {
+  const LANG_KEY = 'mandaja_lang';
+
+  const dict = {
+    pt: {
+      // Auth
+      'auth.kicker': 'A sua carteira, sempre consigo',
+      'auth.showcaseTitle': 'Pequenos passos.<br>Grandes planos.',
+      'auth.showcaseCopy': 'Guarde um pouco todos os meses e veja os seus objetivos ganharem forma.',
+      'auth.visualBalanceLabel': 'Saldo da carteira',
+      'auth.visualGoalsTitle': 'Os seus objetivos',
+      'auth.visualGoalsSub': 'Um passo de cada vez',
+      'auth.visualFloatTitle': 'Depósito confirmado',
+      'auth.visualFloatSub': 'A sua poupança cresce',
+      'auth.eyebrow': 'BEM-VINDO AO MANDAJÁ',
+      'auth.loginTitle': 'Bem-vindo de volta',
+      'auth.loginDesc': 'Entre na sua conta para continuar a construir os seus planos.',
+      'auth.registerTitle': 'Criar conta',
+      'auth.registerDesc': 'Comece hoje a construir a sua poupança em kwanzas.',
+      'auth.tabLogin': 'Entrar',
+      'auth.tabRegister': 'Criar conta',
+      'auth.labelName': 'Nome completo',
+      'auth.phName': 'O seu nome completo',
+      'auth.labelEmail': 'Email',
+      'auth.phEmail': 'nome@exemplo.com',
+      'auth.labelPhone': 'Número de telemóvel',
+      'auth.labelIban': 'IBAN para levantamentos',
+      'auth.ibanHint': 'Usaremos este IBAN para enviar os seus levantamentos por transferência bancária via MandaJá.',
+      'auth.labelPassword': 'Palavra-passe',
+      'auth.phPassword': 'A sua palavra-passe',
+      'auth.phNewPassword': 'Pelo menos 6 caracteres',
+      'auth.labelConfirmPassword': 'Confirmar palavra-passe',
+      'auth.phConfirmPassword': 'Repita a palavra-passe',
+      'auth.acceptTerms': 'Li e aceito a <a href="/legal" target="_blank" rel="noopener">Política de privacidade e os Termos de utilização</a>.',
+      'auth.btnLogin': 'Entrar na minha conta',
+      'auth.btnRegister': 'Criar a minha conta',
+      'auth.verifyPrompt': 'Enviámos um código de 6 dígitos para <strong id="verification-email-label"></strong>. O código expira em 15 minutos.',
+      'auth.labelCode': 'Código de confirmação',
+      'auth.btnVerify': 'Confirmar e-mail',
+      'auth.btnResend': 'Reenviar código',
+      'auth.hint': 'Os seus dados são protegidos e usados apenas para gerir a sua conta.',
+      'auth.noAccount': 'Ainda não tem conta?',
+      'auth.hasAccount': 'Já tem conta?',
+      'auth.switchToRegister': 'Criar conta',
+      'auth.switchToLogin': 'Entrar',
+      'auth.foot': 'Os seus dados e a sua poupança estão protegidos',
+
+      // App topbar / offline / notifications
+      'top.hello': 'Olá',
+      'top.refresh': 'Actualizar',
+      'top.notifications': 'Notificações',
+      'offline.title': 'Modo offline',
+      'offline.desc': 'A mostrar os últimos dados sincronizados. Ações financeiras ficam indisponíveis até voltar a ligar-se.',
+      'np.title': 'Notificações',
+      'np.readAll': 'Marcar todas como lidas',
+
+      // Home
+      'home.walletName': 'MandaJa Wallet',
+      'home.balanceLabel': 'Saldo disponível',
+      'home.actionDeposit': 'Depositar',
+      'home.actionStatement': 'Extrato',
+      'home.actionProfile': 'Perfil',
+      'home.actionGoals': 'Metas',
+      'home.actionWithdraw': 'Levantar',
+      'home.nextWithdrawal': 'Próximo levantamento',
+      'home.tbd': 'A definir',
+      'home.waitingAdmin': 'Aguardando definição do administrador',
+      'home.depositDay': 'Dia mensal do depósito',
+      'home.depositDayHint': 'Definido nas definições da sua conta',
+      'home.recent': 'Actividade recente',
+      'home.seeAll': 'Ver tudo',
+
+      // Goals
+      'goals.title': 'Metas de longo prazo',
+      'goals.sub': 'Planeie o valor e o ritmo da sua poupança.',
+      'goals.name': 'Nome da meta',
+      'goals.namePh': 'Ex.: Fundo de emergência',
+      'goals.target': 'Valor necessário (AOA)',
+      'goals.contribution': 'Valor por depósito (AOA)',
+      'goals.period': 'Periodicidade',
+      'goals.monthly': 'Mensal',
+      'goals.weekly': 'Semanal',
+      'goals.daily': 'Diária',
+      'goals.createBtn': 'Criar meta',
+      'goals.note': 'Os depósitos são feitos por si; a periodicidade é um plano, não uma cobrança automática.',
+
+      // Withdrawals
+      'wd.title': 'Levantamentos',
+      'wd.sub': 'Receba o seu saldo por transferência bancária através da MandaJá.',
+      'wd.amount': 'Valor a levantar (AOA)',
+      'wd.iban': 'IBAN angolano (opcional para substituir o guardado)',
+      'wd.hint': 'A MandaJá envia levantamentos para uma conta bancária com IBAN angolano. O pedido fica sujeito à aprovação do administrador; depois é processado pela MandaJá.',
+      'wd.submit': 'Pedir levantamento',
+
+      // Deposit
+      'dep.title': 'Novo depósito',
+      'dep.sub': 'Adicione o valor mensal da sua poupança.',
+      'dep.amount': 'Valor a depositar',
+      'dep.method': 'Método de pagamento',
+      'dep.goal': 'Associar a uma meta (opcional)',
+      'dep.generalSavings': 'Poupança geral',
+      'dep.phone': 'Telemóvel associado',
+      'dep.submit': 'Continuar para pagamento',
+      'dep.note': 'Será encaminhado para o pagamento seguro da MandaJá. O saldo é actualizado automaticamente após confirmação.',
+
+      // Statement
+      'st.title': 'Extrato',
+      'st.sub': 'Histórico de depósitos e levantamentos.',
+      'st.totalSaved': 'Total poupado',
+      'st.confirmed': 'Confirmados',
+
+      // Profile
+      'pf.role': 'Poupança mensal',
+      'pf.balance': 'Saldo',
+      'pf.deposits': 'Depósitos',
+      'pf.withdrawal': 'Levantamento',
+      'pf.myAccount': 'A minha conta',
+      'pf.nameContacts': 'Nome e contactos',
+      'pf.phone': 'Telemóvel',
+      'pf.memberSince': 'Membro desde',
+      'pf.mySavings': 'A minha poupança',
+      'pf.withdrawalDate': 'Data de levantamento',
+      'pf.method': 'Método',
+      'pf.totalSaved': 'Total poupado',
+      'pf.preferences': 'Preferências',
+      'pf.theme': 'Tema da aplicação',
+      'pf.themeDesc': 'Escolha entre aparência clara e escura',
+      'pf.themeLight': 'Claro',
+      'pf.themeDark': 'Escuro',
+      'pf.language': 'Idioma',
+      'pf.languageDesc': 'Escolha entre Português e Inglês',
+      'pf.inapp': 'Notificações na app',
+      'pf.inappDesc': 'Avisos de depósitos e lembretes',
+      'pf.email': 'E-mails de lembrete',
+      'pf.emailDesc': 'Aviso mensal para fazer o depósito',
+      'pf.sounds': 'Sons de notificação',
+      'pf.soundsDesc': 'Som diferente para depósitos, levantamentos e outros avisos',
+      'pf.autoSave': 'As alterações são guardadas automaticamente.',
+      'pf.schedule': 'Calendário',
+      'pf.scheduleIntro': 'Defina uma vez o seu dia de depósito e a data em que pretende levantar. Para alterar depois, envie um pedido à equipa.',
+      'pf.depositDayLabel': 'Dia mensal do depósito',
+      'pf.withdrawalDateLabel': 'Data pretendida para levantamento',
+      'pf.saveSchedule': 'Guardar calendário',
+      'pf.security': 'Segurança',
+      'pf.changePassword': 'Alterar palavra-passe',
+      'pf.changePasswordDesc': 'Actualize a sua palavra-passe de acesso',
+      'pf.enablePush': 'Activar notificações push',
+      'pf.pushNote': 'Receba avisos mesmo com a aplicação fechada. É necessária a configuração VAPID no servidor.',
+      'pf.legal': 'Política de privacidade e termos de utilização',
+      'pf.adminLink': 'Abrir painel administrativo',
+      'pf.logout': 'Terminar sessão',
+
+      // Bottom nav
+      'nav.home': 'Início',
+      'nav.deposit': 'Depositar',
+      'nav.statement': 'Extrato',
+      'nav.goals': 'Metas',
+      'nav.profile': 'Perfil',
+
+      // Common / Modal
+      'modal.close': 'Fechar',
+      'toast.openingPayment': 'A abrir o pagamento seguro da MandaJá…',
+      'toast.depositSuccess': 'Pagamento confirmado! O saldo está a ser actualizado.',
+      'toast.depositFailure': 'O pagamento não foi concluído.',
+      'wd.statusPending': 'A aguardar aprovação',
+      'wd.statusSubmitting': 'A confirmar com a MandaJá',
+      'wd.statusProcessing': 'A aguardar o banco',
+      'wd.statusPaid': 'Pago',
+      'wd.statusApproved': 'Aprovado',
+      'wd.statusRejected': 'Recusado',
+      'wd.statusFailed': 'Em verificação pela MandaJá',
+    },
+    en: {
+      // Auth
+      'auth.kicker': 'Your wallet, always with you',
+      'auth.showcaseTitle': 'Small steps.<br>Big plans.',
+      'auth.showcaseCopy': 'Save a little every month and watch your goals take shape.',
+      'auth.visualBalanceLabel': 'Wallet balance',
+      'auth.visualGoalsTitle': 'Your goals',
+      'auth.visualGoalsSub': 'One step at a time',
+      'auth.visualFloatTitle': 'Deposit confirmed',
+      'auth.visualFloatSub': 'Your savings grow',
+      'auth.eyebrow': 'WELCOME TO MANDAJÁ',
+      'auth.loginTitle': 'Welcome back',
+      'auth.loginDesc': 'Sign in to your account to keep building your plans.',
+      'auth.registerTitle': 'Create account',
+      'auth.registerDesc': 'Start building your savings in kwanza today.',
+      'auth.tabLogin': 'Sign in',
+      'auth.tabRegister': 'Create account',
+      'auth.labelName': 'Full name',
+      'auth.phName': 'Your full name',
+      'auth.labelEmail': 'Email',
+      'auth.phEmail': 'name@example.com',
+      'auth.labelPhone': 'Mobile number',
+      'auth.labelIban': 'IBAN for withdrawals',
+      'auth.ibanHint': 'We will use this IBAN to send your withdrawals by bank transfer via MandaJá.',
+      'auth.labelPassword': 'Password',
+      'auth.phPassword': 'Your password',
+      'auth.phNewPassword': 'At least 6 characters',
+      'auth.labelConfirmPassword': 'Confirm password',
+      'auth.phConfirmPassword': 'Repeat password',
+      'auth.acceptTerms': 'I have read and accept the <a href="/legal" target="_blank" rel="noopener">Privacy Policy and Terms of Use</a>.',
+      'auth.btnLogin': 'Sign in to my account',
+      'auth.btnRegister': 'Create my account',
+      'auth.verifyPrompt': 'We sent a 6-digit code to <strong id="verification-email-label"></strong>. The code expires in 15 minutes.',
+      'auth.labelCode': 'Confirmation code',
+      'auth.btnVerify': 'Confirm email',
+      'auth.btnResend': 'Resend code',
+      'auth.hint': 'Your data is protected and used only to manage your account.',
+      'auth.noAccount': "Don't have an account yet?",
+      'auth.hasAccount': 'Already have an account?',
+      'auth.switchToRegister': 'Create account',
+      'auth.switchToLogin': 'Sign in',
+      'auth.foot': 'Your data and savings are protected',
+
+      // App topbar / offline / notifications
+      'top.hello': 'Hello',
+      'top.refresh': 'Refresh',
+      'top.notifications': 'Notifications',
+      'offline.title': 'Offline mode',
+      'offline.desc': 'Showing the latest synced data. Financial actions are unavailable until you reconnect.',
+      'np.title': 'Notifications',
+      'np.readAll': 'Mark all as read',
+
+      // Home
+      'home.walletName': 'MandaJa Wallet',
+      'home.balanceLabel': 'Available balance',
+      'home.actionDeposit': 'Deposit',
+      'home.actionStatement': 'Statement',
+      'home.actionProfile': 'Profile',
+      'home.actionGoals': 'Goals',
+      'home.actionWithdraw': 'Withdraw',
+      'home.nextWithdrawal': 'Next withdrawal',
+      'home.tbd': 'To be defined',
+      'home.waitingAdmin': 'Waiting for administrator schedule',
+      'home.depositDay': 'Monthly deposit day',
+      'home.depositDayHint': 'Set in your account settings',
+      'home.recent': 'Recent activity',
+      'home.seeAll': 'See all',
+
+      // Goals
+      'goals.title': 'Long-term goals',
+      'goals.sub': 'Plan the amount and pace of your savings.',
+      'goals.name': 'Goal name',
+      'goals.namePh': 'E.g.: Emergency fund',
+      'goals.target': 'Target amount (AOA)',
+      'goals.contribution': 'Amount per deposit (AOA)',
+      'goals.period': 'Frequency',
+      'goals.monthly': 'Monthly',
+      'goals.weekly': 'Weekly',
+      'goals.daily': 'Daily',
+      'goals.createBtn': 'Create goal',
+      'goals.note': 'Deposits are made by you; frequency is a plan, not an automatic charge.',
+
+      // Withdrawals
+      'wd.title': 'Withdrawals',
+      'wd.sub': 'Receive your balance by bank transfer through MandaJá.',
+      'wd.amount': 'Amount to withdraw (AOA)',
+      'wd.iban': 'Angolan IBAN (optional to replace saved one)',
+      'wd.hint': 'MandaJá sends withdrawals to a bank account with an Angolan IBAN. Requests require administrator approval before being processed by MandaJá.',
+      'wd.submit': 'Request withdrawal',
+
+      // Deposit
+      'dep.title': 'New deposit',
+      'dep.sub': 'Add your monthly savings amount.',
+      'dep.amount': 'Amount to deposit',
+      'dep.method': 'Payment method',
+      'dep.goal': 'Link to a goal (optional)',
+      'dep.generalSavings': 'General savings',
+      'dep.phone': 'Linked phone number',
+      'dep.submit': 'Continue to payment',
+      'dep.note': 'You will be directed to MandaJá secure payment. Your balance updates automatically after confirmation.',
+
+      // Statement
+      'st.title': 'Statement',
+      'st.sub': 'History of deposits and withdrawals.',
+      'st.totalSaved': 'Total saved',
+      'st.confirmed': 'Confirmed',
+
+      // Profile
+      'pf.role': 'Monthly savings',
+      'pf.balance': 'Balance',
+      'pf.deposits': 'Deposits',
+      'pf.withdrawal': 'Withdrawal',
+      'pf.myAccount': 'My account',
+      'pf.nameContacts': 'Name and contacts',
+      'pf.phone': 'Mobile phone',
+      'pf.memberSince': 'Member since',
+      'pf.mySavings': 'My savings',
+      'pf.withdrawalDate': 'Withdrawal date',
+      'pf.method': 'Method',
+      'pf.totalSaved': 'Total saved',
+      'pf.preferences': 'Preferences',
+      'pf.theme': 'App theme',
+      'pf.themeDesc': 'Choose between light and dark appearance',
+      'pf.themeLight': 'Light',
+      'pf.themeDark': 'Dark',
+      'pf.language': 'Language',
+      'pf.languageDesc': 'Choose between Portuguese and English',
+      'pf.inapp': 'In-app notifications',
+      'pf.inappDesc': 'Deposit alerts and reminders',
+      'pf.email': 'Reminder emails',
+      'pf.emailDesc': 'Monthly reminder to make your deposit',
+      'pf.sounds': 'Notification sounds',
+      'pf.soundsDesc': 'Different sound for deposits, withdrawals and alerts',
+      'pf.autoSave': 'Changes are saved automatically.',
+      'pf.schedule': 'Schedule',
+      'pf.scheduleIntro': 'Set your deposit day and preferred withdrawal date once. To change it later, send a request to the team.',
+      'pf.depositDayLabel': 'Monthly deposit day',
+      'pf.withdrawalDateLabel': 'Preferred withdrawal date',
+      'pf.saveSchedule': 'Save schedule',
+      'pf.security': 'Security',
+      'pf.changePassword': 'Change password',
+      'pf.changePasswordDesc': 'Update your access password',
+      'pf.enablePush': 'Enable push notifications',
+      'pf.pushNote': 'Receive alerts even when the app is closed. Server VAPID configuration is required.',
+      'pf.legal': 'Privacy Policy and Terms of Use',
+      'pf.adminLink': 'Open admin panel',
+      'pf.logout': 'Sign out',
+
+      // Bottom nav
+      'nav.home': 'Home',
+      'nav.deposit': 'Deposit',
+      'nav.statement': 'Statement',
+      'nav.goals': 'Goals',
+      'nav.profile': 'Profile',
+
+      // Common / Modal
+      'modal.close': 'Close',
+      'toast.openingPayment': 'Opening MandaJá secure payment…',
+      'toast.depositSuccess': 'Payment confirmed! Your balance is being updated.',
+      'toast.depositFailure': 'Payment was not completed.',
+      'wd.statusPending': 'Awaiting approval',
+      'wd.statusSubmitting': 'Confirming with MandaJá',
+      'wd.statusProcessing': 'Waiting for bank',
+      'wd.statusPaid': 'Paid',
+      'wd.statusApproved': 'Approved',
+      'wd.statusRejected': 'Rejected',
+      'wd.statusFailed': 'Being verified by MandaJá',
+    },
+  };
+
+  function getLang() {
+    try {
+      return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'pt';
+    } catch {
+      return 'pt';
+    }
+  }
+
+  function t(key, fallback) {
+    const lang = getLang();
+    return dict[lang]?.[key] ?? dict.pt[key] ?? fallback ?? key;
+  }
+
+  function apply(lang) {
+    const current = lang === 'en' ? 'en' : 'pt';
+    const table = dict[current];
+    document.documentElement.lang = current === 'en' ? 'en' : 'pt-AO';
+
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const val = table[el.dataset.i18n];
+      if (val !== undefined) el.textContent = val;
+    });
+    document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+      const val = table[el.dataset.i18nHtml];
+      if (val !== undefined) el.innerHTML = val;
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+      const val = table[el.dataset.i18nPlaceholder];
+      if (val !== undefined) el.setAttribute('placeholder', val);
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+      const val = table[el.dataset.i18nTitle];
+      if (val !== undefined) el.setAttribute('title', val);
+    });
+    document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
+      const val = table[el.dataset.i18nAriaLabel];
+      if (val !== undefined) el.setAttribute('aria-label', val);
+    });
+
+    const langSelect = document.querySelector('#lang-select');
+    if (langSelect) langSelect.value = current;
+
+    document.querySelectorAll('[data-lang-btn]').forEach((btn) => {
+      const active = btn.dataset.langBtn === current;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+  }
+
+  function setLang(lang) {
+    const next = lang === 'en' ? 'en' : 'pt';
+    try {
+      localStorage.setItem(LANG_KEY, next);
+    } catch {}
+    apply(next);
+    window.dispatchEvent(new CustomEvent('mandaja:langchange', { detail: { lang: next } }));
+  }
+
+  window.MandaJaI18n = { getLang, setLang, t, apply };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => apply(getLang()));
+  } else {
+    apply(getLang());
+  }
+})();
