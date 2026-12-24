@@ -4,11 +4,14 @@ const crypto = require('node:crypto');
 const store = require('../../core/store');
 const { HttpError, requireUser } = require('../../core/auth');
 const notifications = require('../../core/notifications');
+const { availableBalance } = require('../../core/withdrawals');
 
 const INCOME_MODES = ['fixed', 'variable'];
 const ENVELOPE_TYPES = ['fixed', 'cap', 'family_aid', 'personal', 'savings'];
 const PRIORITIES = ['essential', 'commitment', 'flexible'];
-const ENTRY_DIRECTIONS = ['expense', 'income'];
+const ENTRY_DIRECTIONS = ['expense', 'income', 'expected'];
+const VAULT_TYPES = ['constant', 'emergency'];
+const REFLECTION_HOURS = 24;
 const MONTH_RE = /^\d{4}-\d{2}$/;
 
 const uid = (prefix) => `${prefix}_${crypto.randomBytes(8).toString('hex')}`;
@@ -94,6 +97,11 @@ function getMicroSavings(user) {
   };
 }
 
+function getReflectionRequests(user) {
+  const raw = user.budgetProfile?.reflectionRequests;
+  return Array.isArray(raw) ? raw : [];
+}
+
 function getProfile(user) {
   const raw = user.budgetProfile && typeof user.budgetProfile === 'object' ? user.budgetProfile : {};
   return {
@@ -103,6 +111,7 @@ function getProfile(user) {
     skipped: Boolean(raw.skipped),
     updatedAt: raw.updatedAt || null,
     microSavings: getMicroSavings(user),
+    reflectionRequests: getReflectionRequests(user),
   };
 }
 
@@ -158,6 +167,11 @@ function buildSummary(user, month) {
     .filter((entry) => entry.direction === 'income')
     .reduce((sum, entry) => sum + Number(entry.amount || 0), 0);
 
+  const expectedIncomeEntries = monthEntries.filter((entry) => entry.direction === 'expected');
+  const expectedIncomeTotal = Math.round(
+    expectedIncomeEntries.reduce((sum, entry) => sum + Number(entry.amount || 0), 0) * 100,
+  ) / 100;
+
   const effectiveIncome = profile.incomeMode === 'variable'
     ? variableIncomeTotal
     : (profile.monthlySalary || 0);
@@ -195,13 +209,35 @@ function buildSummary(user, month) {
   const tightMonth = effectiveIncome > 0 && totalAllocated >= effectiveIncome;
   const microSavings = computeMicroSavingsPlan(effectiveIncome, profile.microSavings, monthEntries);
 
+  const untouchableBalance = Math.round(Number(availableBalance(user.id) || 0) * 100) / 100;
+  const freeToSpend = Math.max(0, Math.round((effectiveIncome - totalSpent - microSavings.virtualBalance) * 100) / 100);
+  const nowMs = Date.now();
+  const activeReflections = profile.reflectionRequests
+    .filter((req) => req.status === 'cooling_off' || req.status === 'ready')
+    .map((req) => {
+      const remainingMs = Math.max(0, new Date(req.unlocksAt).getTime() - nowMs);
+      const effectiveStatus = req.status === 'cooling_off' && remainingMs === 0 ? 'ready' : req.status;
+      return {
+        ...req,
+        status: effectiveStatus,
+        remainingSeconds: Math.ceil(remainingMs / 1000),
+      };
+    });
+
   return {
     month,
-    profile,
+    profile: {
+      incomeMode: profile.incomeMode,
+      monthlySalary: profile.monthlySalary,
+      configured: profile.configured,
+      skipped: profile.skipped,
+      updatedAt: profile.updatedAt,
+    },
     income: {
       mode: profile.incomeMode,
       fixedSalary: profile.monthlySalary,
       variableLogged: Math.round(variableIncomeTotal * 100) / 100,
+      expectedPending: expectedIncomeTotal,
       effectiveIncome: Math.round(effectiveIncome * 100) / 100,
     },
     totals: {
@@ -214,9 +250,19 @@ function buildSummary(user, month) {
         ? 'Este mês o seu orçamento está 100% comprometido. Priorize os essenciais primeiro.'
         : null,
     },
+    shield: {
+      freeToSpend,
+      untouchableBalance,
+      expectedPending: expectedIncomeTotal,
+      expectedCount: expectedIncomeEntries.length,
+      virtualMicroSavings: microSavings.virtualBalance,
+      reflectionHours: REFLECTION_HOURS,
+      activeReflections,
+    },
     microSavings,
     envelopes,
-    entries: monthEntries.slice(0, 50),
+    expectedEntries: expectedIncomeEntries,
+    entries: monthEntries.filter((entry) => entry.direction !== 'expected').slice(0, 50),
   };
 }
 
@@ -436,7 +482,7 @@ module.exports = function registerBudgetRoutes(app) {
     const user = requireUser(ctx);
     const direction = String(ctx.body?.direction || 'expense');
     if (!ENTRY_DIRECTIONS.includes(direction)) {
-      throw new HttpError(400, 'Direção inválida. Use expense ou income.', 'INVALID_DIRECTION');
+      throw new HttpError(400, 'Direção inválida. Use expense, income ou expected.', 'INVALID_DIRECTION');
     }
     const amount = parseAmount(ctx.body?.amount, { allowZero: false, label: 'O valor do registo' });
     const month = normalizeMonth(ctx.body?.month);
@@ -588,5 +634,125 @@ module.exports = function registerBudgetRoutes(app) {
     }
     store.save();
     return { body: { ok: true, id: removed.id, summary: buildSummary(user, removed.month) } };
+  });
+
+  app.post('/api/me/budgets/entries/:id/confirm-income', async (ctx) => {
+    const user = requireUser(ctx);
+    const entry = store.state.budgetEntries.find((item) => item.id === ctx.params.id && item.userId === user.id);
+    if (!entry) throw new HttpError(404, 'Registo não encontrado.', 'ENTRY_NOT_FOUND');
+    if (entry.direction !== 'expected') {
+      throw new HttpError(400, 'Este registo não está pendente na lista "A Receber".', 'NOT_EXPECTED_ENTRY');
+    }
+
+    const month = normalizeMonth(ctx.body?.month || entry.month);
+    if (ctx.body?.amount !== undefined) {
+      entry.amount = parseAmount(ctx.body.amount, { allowZero: false, label: 'O valor confirmado' });
+    }
+    entry.direction = 'income';
+    entry.month = month;
+    entry.confirmedAt = new Date().toISOString();
+    store.save();
+
+    return { body: { entry, summary: buildSummary(user, month) } };
+  });
+
+  app.post('/api/me/budgets/reflection-withdrawal', async (ctx) => {
+    const user = requireUser(ctx);
+    const month = normalizeMonth(ctx.body?.month);
+    const amount = parseAmount(ctx.body?.amount, { allowZero: false, label: 'O valor pretendido' });
+    const vaultType = String(ctx.body?.vaultType || 'constant');
+    if (!VAULT_TYPES.includes(vaultType)) {
+      throw new HttpError(400, 'Tipo de cofre inválido. Use constant ou emergency.', 'INVALID_VAULT_TYPE');
+    }
+    const reason = String(ctx.body?.reason || '').trim().slice(0, 200);
+    const isEmergency = Boolean(ctx.body?.isEmergency);
+
+    const now = new Date();
+    const requiresPause = vaultType === 'constant';
+    const unlocksAt = requiresPause
+      ? new Date(now.getTime() + REFLECTION_HOURS * 60 * 60 * 1000).toISOString()
+      : now.toISOString();
+
+    const request = {
+      id: uid('ref'),
+      amount,
+      vaultType,
+      reason,
+      isEmergency,
+      status: requiresPause ? 'cooling_off' : 'ready',
+      createdAt: now.toISOString(),
+      unlocksAt,
+    };
+
+    const currentProfile = getProfile(user);
+    const requests = [...currentProfile.reflectionRequests, request].slice(-25);
+    user.budgetProfile = {
+      ...currentProfile,
+      reflectionRequests: requests,
+      updatedAt: now.toISOString(),
+    };
+    store.save();
+
+    if (requiresPause) {
+      notifications.addNotification(user.id, {
+        title: 'Pausa de reflexão ativada (24h)',
+        body: `O pedido de ${amount} AOA da Poupança Constante entrou em pausa. Pergunte a si mesmo: é uma emergência real ou um impulso?`,
+        type: 'budget',
+        data: { reflectionId: request.id, unlocksAt },
+        url: '/application?screen=budgets',
+      });
+    }
+
+    return { status: 201, body: { request, summary: buildSummary(user, month) } };
+  });
+
+  app.post('/api/me/budgets/reflection-withdrawal/:id/cancel', async (ctx) => {
+    const user = requireUser(ctx);
+    const month = normalizeMonth(ctx.body?.month);
+    const currentProfile = getProfile(user);
+    const request = currentProfile.reflectionRequests.find((item) => item.id === ctx.params.id);
+    if (!request) throw new HttpError(404, 'Pedido de reflexão não encontrado.', 'REFLECTION_NOT_FOUND');
+    if (request.status === 'proceeded') {
+      throw new HttpError(400, 'Este pedido já foi concluído.', 'ALREADY_PROCEEDED');
+    }
+
+    request.status = 'cancelled';
+    request.cancelledAt = new Date().toISOString();
+    user.budgetProfile = {
+      ...currentProfile,
+      updatedAt: new Date().toISOString(),
+    };
+    store.save();
+    return { body: { request, summary: buildSummary(user, month) } };
+  });
+
+  app.post('/api/me/budgets/reflection-withdrawal/:id/proceed', async (ctx) => {
+    const user = requireUser(ctx);
+    const month = normalizeMonth(ctx.body?.month);
+    const currentProfile = getProfile(user);
+    const request = currentProfile.reflectionRequests.find((item) => item.id === ctx.params.id);
+    if (!request) throw new HttpError(404, 'Pedido de reflexão não encontrado.', 'REFLECTION_NOT_FOUND');
+    if (request.status === 'cancelled') {
+      throw new HttpError(400, 'Este pedido foi cancelado.', 'REFLECTION_CANCELLED');
+    }
+
+    const remainingMs = new Date(request.unlocksAt).getTime() - Date.now();
+    if (remainingMs > 0) {
+      const remainingHours = Math.ceil(remainingMs / (60 * 60 * 1000));
+      throw new HttpError(
+        409,
+        `Pausa anti-impulso ainda ativa. Aguarde cerca de ${remainingHours}h antes de prosseguir ou cancele o pedido.`,
+        'REFLECTION_ACTIVE',
+      );
+    }
+
+    request.status = 'proceeded';
+    request.proceededAt = new Date().toISOString();
+    user.budgetProfile = {
+      ...currentProfile,
+      updatedAt: new Date().toISOString(),
+    };
+    store.save();
+    return { body: { request, summary: buildSummary(user, month) } };
   });
 };

@@ -404,3 +404,24 @@ button.profile-row:hover { background: #fbfcff; }
 .modal-card form input:not([type=checkbox]), .modal-card form select { width: 100%; min-height: 46px; padding: 11px 13px; border: 1px solid #dfe5ef; border-radius: 12px; outline: 0; color: var(--ink); background: #f9fbff; font: inherit; transition: border-color .15s, box-shadow .15s, background .15s; }
 .modal-card form input:focus, .modal-card form select:focus { border-color: var(--blue); background: #fff; box-shadow: 0 0 0 4px rgba(47,107,255,.1); }
 .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+
+/* ---------------- Orçamento / Escudo Anti-Impulso ---------------- */
+.budget-panel { display: grid; gap: 12px; margin-bottom: 14px; }
+.budget-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.budget-inline-stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; color: var(--muted); font-size: 12px; }
+.budget-alert-banner { padding: 12px 14px; margin: 10px 0 14px; border-radius: 12px; background: rgba(245, 158, 11, .14); border: 1px solid rgba(245, 158, 11, .35); color: #92400e; font-size: 13px; }
+.budget-templates { display: grid; gap: 8px; margin-bottom: 14px; }
+.budget-template-btn { display: grid; gap: 2px; text-align: left; width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card, #fff); color: var(--ink); cursor: pointer; }
+.budget-template-btn:hover { border-color: var(--blue); }
+.budget-template-btn small { color: var(--muted); font-size: 12px; }
+.budget-micro-card { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; border-radius: 12px; background: rgba(47, 107, 255, .06); }
+.budget-micro-card span { display: block; font-size: 11px; color: var(--muted); }
+.budget-micro-card strong { font-size: 13px; color: var(--ink); }
+.goal-progress.warn span { background: #f59e0b; }
+.goal-progress.over span { background: #ef4444; }
+.budget-entry-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.budget-confirm-btn { border: 0; border-radius: 8px; padding: 5px 10px; font-size: 11px; font-weight: 700; background: #16a34a; color: #fff; cursor: pointer; }
+@media (max-width: 520px) {
+  .budget-row-2 { grid-template-columns: 1fr; }
+  .budget-micro-card { grid-template-columns: 1fr; }
+}
