@@ -406,21 +406,140 @@ button.profile-row:hover { background: #fbfcff; }
 .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
 
 /* ---------------- Orçamento / Escudo Anti-Impulso ---------------- */
-.budget-panel { display: grid; gap: 12px; margin-bottom: 14px; }
-.budget-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.budget-inline-stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; color: var(--muted); font-size: 12px; }
-.budget-alert-banner { padding: 12px 14px; margin: 10px 0 14px; border-radius: 12px; background: rgba(245, 158, 11, .14); border: 1px solid rgba(245, 158, 11, .35); color: #92400e; font-size: 13px; }
-.budget-templates { display: grid; gap: 8px; margin-bottom: 14px; }
-.budget-template-btn { display: grid; gap: 2px; text-align: left; width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card, #fff); color: var(--ink); cursor: pointer; }
-.budget-template-btn:hover { border-color: var(--blue); }
-.budget-template-btn small { color: var(--muted); font-size: 12px; }
-.budget-micro-card { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; border-radius: 12px; background: rgba(47, 107, 255, .06); }
-.budget-micro-card span { display: block; font-size: 11px; color: var(--muted); }
+.budget-shield-strip { margin-bottom: 18px; gap: 12px; }
+.budget-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 5px; margin: 16px 0 20px; border-radius: 15px; background: rgba(47, 107, 255, .08); position: sticky; top: 8px; z-index: 10; backdrop-filter: blur(10px); }
+.budget-tab { border: 0; border-radius: 11px; padding: 10px 6px; font-size: 12px; font-weight: 700; color: var(--muted); background: transparent; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+.budget-tab.active { background: #fff; color: var(--blue); box-shadow: 0 3px 10px rgba(16, 28, 60, .1); }
+.budget-tab-panel { display: none; }
+.budget-tab-panel.active { display: grid; gap: 14px; }
+#screen-budgets .group-title { margin: 8px 4px 2px; }
+#screen-budgets .card-list { display: grid; gap: 12px; margin-bottom: 8px; }
+#screen-budgets .list-item { padding: 16px; border-radius: 16px; gap: 12px; }
+#screen-budgets .empty { padding: 18px 16px; border-radius: 16px; }
+.budget-compact-stats { margin: 0; padding: 14px 16px; }
+.budget-panel { display: grid; gap: 16px; padding: 20px; margin: 0 0 8px; border-radius: 20px; }
+.budget-panel .field-label { display: grid; gap: 7px; margin: 0; }
+.budget-panel .field-label > span { font-size: 12px; font-weight: 700; color: var(--muted); }
+.budget-panel input[type=text],
+.budget-panel input[type=number] {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid #dfe7f5;
+  border-radius: 13px;
+  background: #f9fbff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  outline: 0;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.budget-panel input[type=text]::placeholder,
+.budget-panel input[type=number]::placeholder { color: #94a3b8; font-weight: 400; }
+.budget-panel input[type=text]:focus,
+.budget-panel input[type=number]:focus {
+  border-color: var(--blue);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(47, 107, 255, .12);
+}
+.budget-panel .app-select {
+  width: 100%;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 13px !important;
+  transition: border-color .15s, box-shadow .15s, background-color .15s;
+}
+.budget-panel .app-select option {
+  background: var(--card, #fff);
+  color: var(--ink);
+  padding: 10px;
+}
+.budget-panel .pref-row {
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--line);
+  gap: 14px;
+}
+.budget-panel .pref-row input[type=checkbox] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 46px;
+  height: 26px;
+  flex: none;
+  border-radius: 999px;
+  background: #cbd5e1;
+  border: 0;
+  cursor: pointer;
+  transition: background .2s ease;
+}
+.budget-panel .pref-row input[type=checkbox]::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, .22);
+  transition: transform .2s ease;
+}
+.budget-panel .pref-row input[type=checkbox]:checked { background: var(--blue); }
+.budget-panel .pref-row input[type=checkbox]:checked::after { transform: translateX(20px); }
+.budget-panel input[type=range] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  margin: 14px 0 6px;
+  border-radius: 999px;
+  background: rgba(47, 107, 255, .18);
+  outline: 0;
+}
+.budget-panel input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--blue);
+  border: 3px solid #fff;
+  box-shadow: 0 2px 8px rgba(47, 107, 255, .35);
+  cursor: pointer;
+}
+.budget-panel input[type=range]::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--blue);
+  border: 3px solid #fff;
+  box-shadow: 0 2px 8px rgba(47, 107, 255, .35);
+  cursor: pointer;
+}
+.budget-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.budget-inline-stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; color: var(--muted); font-size: 12px; }
+.budget-inline-stats strong { color: var(--ink); }
+.budget-alert-banner { padding: 14px 16px; border-radius: 15px; background: rgba(245, 158, 11, .14); border: 1px solid rgba(245, 158, 11, .35); color: #92400e; font-size: 13px; line-height: 1.45; }
+.budget-templates { display: grid; gap: 12px; margin-bottom: 12px; }
+.budget-template-btn { display: grid; gap: 4px; text-align: left; width: 100%; padding: 15px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--card, #fff); color: var(--ink); box-shadow: 0 4px 14px rgba(16, 28, 60, .04); cursor: pointer; transition: border-color .15s, transform .12s; }
+.budget-template-btn:hover { border-color: var(--blue); transform: translateY(-1px); }
+.budget-template-btn strong { font-size: 14px; }
+.budget-template-btn small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.budget-micro-card { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 14px; border-radius: 15px; background: rgba(47, 107, 255, .07); border: 1px solid rgba(47, 107, 255, .14); }
+.budget-micro-card span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
 .budget-micro-card strong { font-size: 13px; color: var(--ink); }
 .goal-progress.warn span { background: #f59e0b; }
 .goal-progress.over span { background: #ef4444; }
-.budget-entry-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.budget-confirm-btn { border: 0; border-radius: 8px; padding: 5px 10px; font-size: 11px; font-weight: 700; background: #16a34a; color: #fff; cursor: pointer; }
+.budget-entry-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.budget-confirm-btn { border: 0; border-radius: 10px; padding: 7px 12px; font-size: 12px; font-weight: 700; background: #16a34a; color: #fff; cursor: pointer; }
+:root[data-theme="dark"] .budget-tabs { background: rgba(255, 255, 255, .06); }
+:root[data-theme="dark"] .budget-tab.active { background: #202d46; color: #7ea6ff; box-shadow: 0 2px 10px rgba(0, 0, 0, .28); }
+:root[data-theme="dark"] .budget-alert-banner { background: rgba(245, 158, 11, .16); border-color: rgba(245, 158, 11, .35); color: #fcd34d; }
+:root[data-theme="dark"] .budget-micro-card { background: rgba(47, 107, 255, .12); border-color: rgba(126, 166, 255, .2); }
+:root[data-theme="dark"] .budget-panel .pref-row input[type=checkbox] { background: #334155; }
+:root[data-theme="dark"] .budget-panel .pref-row input[type=checkbox]:checked { background: var(--blue); }
 @media (max-width: 520px) {
   .budget-row-2 { grid-template-columns: 1fr; }
   .budget-micro-card { grid-template-columns: 1fr; }

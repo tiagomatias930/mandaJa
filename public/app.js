@@ -22,6 +22,7 @@ const state = {
   goals: [],
   budgetSummary: null,
   budgetTemplates: [],
+  budgetTab: 'overview',
   withdrawals: [],
   supportTickets: [],
   notificationBaselineLoaded: false,
@@ -783,7 +784,27 @@ async function refreshBudgets() {
   }
 }
 
+function setBudgetTab(tab) {
+  const allowed = ['overview', 'envelopes', 'savings', 'shield'];
+  const next = allowed.includes(tab) ? tab : 'overview';
+  state.budgetTab = next;
+  $$('[data-budget-tab]').forEach((btn) => {
+    const active = btn.dataset.budgetTab === next;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  $$('[data-budget-panel]').forEach((panel) => {
+    const active = panel.dataset.budgetPanel === next;
+    panel.classList.toggle('active', active);
+    panel.hidden = !active;
+  });
+}
+
 function bindBudgets() {
+  $$('[data-budget-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setBudgetTab(btn.dataset.budgetTab));
+  });
+  setBudgetTab(state.budgetTab);
   $('#budget-profile-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
