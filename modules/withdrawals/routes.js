@@ -96,6 +96,8 @@ module.exports = function registerWithdrawalRoutes(app) {
       item.reason = reason;
       item.reviewedAt = new Date().toISOString();
       item.reviewedBy = admin.id;
+      item.reviewedByName = admin.name || admin.email || 'Admin';
+      item.reviewedByRole = admin.role;
       delete item.iban;
       store.save();
       notifications.addNotification(item.userId, {
@@ -106,6 +108,16 @@ module.exports = function registerWithdrawalRoutes(app) {
       return { body: { withdrawal: publicWithdrawal(item) } };
     }
 
+    if (admin.role === 'finance') {
+      const limit = Number(admin.approvalLimit || 0);
+      if (limit > 0 && Number(item.amount) > limit) {
+        throw new HttpError(
+          403,
+          `Este levantamento excede o seu limite de aprovação (${limit.toLocaleString('pt-PT')} AOA). Peça ao administrador principal.`,
+          'APPROVAL_LIMIT_EXCEEDED',
+        );
+      }
+    }
     if (Number(item.amount) > availableBalance(item.userId)) {
       throw new HttpError(409, 'O saldo disponível já não cobre este pedido.', 'INSUFFICIENT_BALANCE');
     }
@@ -118,6 +130,9 @@ module.exports = function registerWithdrawalRoutes(app) {
     item.status = 'submitting';
     item.reason = reason;
     item.reviewedAt = new Date().toISOString();
+    item.reviewedBy = admin.id;
+    item.reviewedByName = admin.name || admin.email || 'Admin';
+    item.reviewedByRole = admin.role;
     item.reviewedBy = admin.id;
     item.lastError = null;
     store.save();

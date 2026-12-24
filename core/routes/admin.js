@@ -1,7 +1,8 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const store = require('../store');
-const { HttpError, requireAdmin } = require('../auth');
+const { HttpError, requireAdmin, requireSuperAdmin, hashPassword } = require('../auth');
 const notifications = require('../notifications');
 const wipay = require('../wipay');
 const { reconcilePendingDeposits } = require('../payments');
@@ -256,5 +257,104 @@ module.exports = function registerAdminRoutes(app) {
     requireAdmin(ctx);
     const result = await notifications.sendReminder({ manual: true });
     return { body: result };
+  });
+
+  app.get('/api/admin/operators', async (ctx) => {
+    requireSuperAdmin(ctx);
+    const operators = store.state.users
+      .filter((u) => u.role === 'admin' || u.role === 'finance')
+      .map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        phone: u.phone || '',
+        role: u.role,
+        approvalLimit: u.role === 'finance' ? Number(u.approvalLimit || 0) : null,
+        blocked: Boolean(u.blocked),
+        createdAt: u.createdAt,
+      }));
+    return { body: { operators } };
+  });
+
+  app.post('/api/admin/operators', async (ctx) => {
+    requireSuperAdmin(ctx);
+    const name = String(ctx.body?.name || '').trim();
+    const email = String(ctx.body?.email || '').trim().toLowerCase();
+    const phone = String(ctx.body?.phone || '').trim();
+    const password = String(ctx.body?.password || '');
+    const approvalLimit = Number(ctx.body?.approvalLimit ?? 50000);
+
+    if (name.length < 2 || name.length > 80) throw new HttpError(400, 'Indique um nome válido.', 'INVALID_NAME');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Indique um e-mail válido.', 'INVALID_EMAIL');
+    if (password.length < 8) throw new HttpError(400, 'A palavra-passe deve ter pelo menos 8 caracteres.', 'WEAK_PASSWORD');
+    if (!Number.isFinite(approvalLimit) || approvalLimit < 0 || approvalLimit > 1_000_000_000) {
+      throw new HttpError(400, 'O limite de aprovação é inválido.', 'INVALID_APPROVAL_LIMIT');
+    }
+    if (store.state.users.some((u) => u.email.toLowerCase() === email)) {
+      throw new HttpError(409, 'Já existe uma conta com este e-mail.', 'EMAIL_IN_USE');
+    }
+
+    const operator = {
+      id: `usr_op_${crypto.randomBytes(6).toString('hex')}`,
+      name,
+      email,
+      phone: phone || '900000000',
+      password: hashPassword(password),
+      role: 'finance',
+      approvalLimit: Math.round(approvalLimit * 100) / 100,
+      blocked: false,
+      emailVerified: true,
+      preferences: { email: true, inApp: true },
+      createdAt: new Date().toISOString(),
+    };
+    store.state.users.push(operator);
+    store.save();
+    return {
+      status: 201,
+      body: {
+        operator: {
+          id: operator.id,
+          name: operator.name,
+          email: operator.email,
+          phone: operator.phone,
+          role: operator.role,
+          approvalLimit: operator.approvalLimit,
+          blocked: operator.blocked,
+          createdAt: operator.createdAt,
+        },
+      },
+    };
+  });
+
+  app.patch('/api/admin/operators/:id', async (ctx) => {
+    requireSuperAdmin(ctx);
+    const target = store.state.users.find((u) => u.id === ctx.params.id && u.role === 'finance');
+    if (!target) throw new HttpError(404, 'Operador financeiro não encontrado.', 'OPERATOR_NOT_FOUND');
+
+    if (ctx.body?.approvalLimit !== undefined) {
+      const limit = Number(ctx.body.approvalLimit);
+      if (!Number.isFinite(limit) || limit < 0 || limit > 1_000_000_000) {
+        throw new HttpError(400, 'O limite de aprovação é inválido.', 'INVALID_APPROVAL_LIMIT');
+      }
+      target.approvalLimit = Math.round(limit * 100) / 100;
+    }
+    if (ctx.body?.blocked !== undefined) {
+      target.blocked = Boolean(ctx.body.blocked);
+    }
+    store.save();
+    return {
+      body: {
+        operator: {
+          id: target.id,
+          name: target.name,
+          email: target.email,
+          phone: target.phone || '',
+          role: target.role,
+          approvalLimit: Number(target.approvalLimit || 0),
+          blocked: Boolean(target.blocked),
+          createdAt: target.createdAt,
+        },
+      },
+    };
   });
 };

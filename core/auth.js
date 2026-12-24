@@ -115,19 +115,27 @@ function requireUser(ctx) {
   return user;
 }
 
-function requireAdmin(ctx) {
+function requireAdmin(ctx, { allowFinance = true } = {}) {
   const claims = verifyToken(tokenFromRequest(ctx.req));
   if (!claims) throw new HttpError(401, 'Sessão expirada. Faça login novamente.', 'UNAUTHORIZED');
   const user = require('./store').state.users.find((u) => u.id === claims.sub);
-  if (!user || user.role !== 'admin') {
+  const allowed = allowFinance ? ['admin', 'finance'] : ['admin'];
+  if (!user || !allowed.includes(user.role)) {
     throw new HttpError(403, 'Acesso reservado ao administrador.', 'FORBIDDEN');
+  }
+  if (user.blocked) {
+    throw new HttpError(423, 'Esta conta administrativa está bloqueada.', 'ACCOUNT_BLOCKED');
   }
   ctx.user = user;
   return user;
 }
 
+function requireSuperAdmin(ctx) {
+  return requireAdmin(ctx, { allowFinance: false });
+}
+
 module.exports = {
   SESSION_COOKIE, sessionCookieHeader,
   hashPassword, verifyPassword, signToken, verifyToken,
-  tokenFromRequest, HttpError, requireUser, requireAdmin,
+  tokenFromRequest, HttpError, requireUser, requireAdmin, requireSuperAdmin,
 };
