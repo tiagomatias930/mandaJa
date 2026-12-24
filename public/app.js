@@ -789,7 +789,7 @@ function bindBudgets() {
     const form = new FormData(event.currentTarget);
     const body = {
       incomeMode: form.get('incomeMode'),
-      monthlySalary: form.get('monthlySalary') ? parseMoney(form.get('monthlySalary')) : 0,
+      monthlySalary: form.get('monthlySalary') ? parseAmountInput(form.get('monthlySalary')) : 0,
     };
     try {
       state.budgetSummary = await api('/api/me/budgets/profile', { method: 'PUT', body });
@@ -816,7 +816,7 @@ function bindBudgets() {
       name: form.get('name'),
       type: form.get('type'),
       priority: form.get('priority'),
-      monthlyLimit: parseMoney(form.get('monthlyLimit')),
+      monthlyLimit: parseAmountInput(form.get('monthlyLimit')),
     };
     try {
       await api('/api/me/budgets/envelopes', { method: 'POST', body });
@@ -848,7 +848,7 @@ function bindBudgets() {
     const direction = String(form.get('direction') || 'expense');
     const body = {
       direction,
-      amount: parseMoney(form.get('amount')),
+      amount: parseAmountInput(form.get('amount')),
       note: form.get('note'),
       ...(direction === 'expense' ? { envelopeId: form.get('envelopeId') } : {}),
     };
@@ -922,7 +922,7 @@ function bindBudgets() {
     const form = new FormData(event.currentTarget);
     const body = {
       vaultType: form.get('vaultType'),
-      amount: parseMoney(form.get('amount')),
+      amount: parseAmountInput(form.get('amount')),
       reason: form.get('reason'),
     };
     try {
