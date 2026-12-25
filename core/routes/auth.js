@@ -258,14 +258,12 @@ module.exports = function registerAuthRoutes(app) {
     return { body: neutral };
   });
 
-  app.post('/api/auth/reset-password', async ({ body }) => {
+  app.post('/api/auth/verify-reset-code', async ({ body }) => {
     const email = String(body.email || '').trim().toLowerCase();
     const code = String(body.code || '').replace(/\D/g, '');
-    const newPassword = String(body.newPassword || '');
 
     if (!validEmail(email)) throw new HttpError(400, 'E-mail inválido.', 'INVALID_EMAIL');
     if (!/^\d{6}$/.test(code)) throw new HttpError(400, 'Indique o código de 6 dígitos enviado por e-mail.', 'INVALID_RESET_CODE');
-    if (newPassword.length < 6) throw new HttpError(400, 'A nova palavra-passe deve ter pelo menos 6 caracteres.', 'INVALID_PASSWORD');
 
     const user = store.state.users.find((entry) => entry.email === email);
     if (!user || !user.passwordResetHash || !user.passwordResetExpiresAt) {
@@ -274,6 +272,7 @@ module.exports = function registerAuthRoutes(app) {
     if (Date.now() > Date.parse(user.passwordResetExpiresAt)) {
       delete user.passwordResetHash;
       delete user.passwordResetExpiresAt;
+      delete user.passwordResetTokenHash;
       user.passwordResetAttempts = 0;
       store.save();
       throw new HttpError(400, 'O código expirou. Peça um novo código.', 'RESET_EXPIRED');
@@ -290,8 +289,67 @@ module.exports = function registerAuthRoutes(app) {
       throw new HttpError(400, 'Código inválido. Verifique o seu e-mail e tente novamente.', 'RESET_INVALID');
     }
 
+    const resetToken = crypto.randomBytes(24).toString('base64url');
+    user.passwordResetTokenHash = otpHash(user.id, `token:${resetToken}`);
+    user.passwordResetExpiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+    store.save();
+
+    return { body: { ok: true, verified: true, resetToken } };
+  });
+
+  app.post('/api/auth/reset-password', async ({ body }) => {
+    const email = String(body.email || '').trim().toLowerCase();
+    const code = String(body.code || '').replace(/\D/g, '');
+    const resetToken = String(body.resetToken || '').trim();
+    const newPassword = String(body.newPassword || '');
+
+    if (!validEmail(email)) throw new HttpError(400, 'E-mail inválido.', 'INVALID_EMAIL');
+    if (!resetToken && !/^\d{6}$/.test(code)) {
+      throw new HttpError(400, 'Confirme o código enviado por e-mail primeiro.', 'INVALID_RESET_CODE');
+    }
+    if (newPassword.length < 6) throw new HttpError(400, 'A nova palavra-passe deve ter pelo menos 6 caracteres.', 'INVALID_PASSWORD');
+
+    const user = store.state.users.find((entry) => entry.email === email);
+    if (!user || !user.passwordResetExpiresAt) {
+      throw new HttpError(400, 'Sessão de recuperação inválida ou expirada. Peça um novo código.', 'RESET_INVALID');
+    }
+    if (Date.now() > Date.parse(user.passwordResetExpiresAt)) {
+      delete user.passwordResetHash;
+      delete user.passwordResetExpiresAt;
+      delete user.passwordResetTokenHash;
+      user.passwordResetAttempts = 0;
+      store.save();
+      throw new HttpError(400, 'O código expirou. Peça um novo código.', 'RESET_EXPIRED');
+    }
+
+    if (resetToken) {
+      if (!user.passwordResetTokenHash) {
+        throw new HttpError(400, 'Sessão de recuperação inválida. Recomece o processo.', 'RESET_INVALID');
+      }
+      const expected = Buffer.from(user.passwordResetTokenHash, 'hex');
+      const actual = Buffer.from(otpHash(user.id, `token:${resetToken}`), 'hex');
+      if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+        throw new HttpError(400, 'Token de recuperação inválido. Recomece o processo.', 'RESET_INVALID');
+      }
+    } else {
+      if (!user.passwordResetHash) {
+        throw new HttpError(400, 'Código inválido ou expirado. Peça um novo código.', 'RESET_INVALID');
+      }
+      if ((user.passwordResetAttempts || 0) >= 5) {
+        throw new HttpError(429, 'Muitas tentativas inválidas. Peça um novo código.', 'RESET_MAX_ATTEMPTS');
+      }
+      const expected = Buffer.from(user.passwordResetHash, 'hex');
+      const actual = Buffer.from(otpHash(user.id, `reset:${code}`), 'hex');
+      if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+        user.passwordResetAttempts = (user.passwordResetAttempts || 0) + 1;
+        store.save();
+        throw new HttpError(400, 'Código inválido. Verifique o seu e-mail e tente novamente.', 'RESET_INVALID');
+      }
+    }
+
     user.password = hashPassword(newPassword);
     delete user.passwordResetHash;
+    delete user.passwordResetTokenHash;
     delete user.passwordResetExpiresAt;
     delete user.passwordResetSentAt;
     user.passwordResetAttempts = 0;

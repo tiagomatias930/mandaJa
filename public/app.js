@@ -998,6 +998,7 @@ function bind() {
     $('#register-form').hidden = !registering;
     $('#email-verification-form').hidden = true;
     $('#forgot-password-form').hidden = true;
+    $('#verify-reset-code-form').hidden = true;
     $('#reset-password-form').hidden = true;
     $('.tabs').hidden = false;
     $('.auth-switch-copy').hidden = false;
@@ -1023,17 +1024,20 @@ function bind() {
   $('#register-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(e.target, 'register'); });
 
   let resetEmailPending = '';
+  let resetTokenPending = '';
   const showForgotPassword = () => {
+    resetTokenPending = '';
     $('#login-form').hidden = true;
     $('#register-form').hidden = true;
     $('#email-verification-form').hidden = true;
+    $('#verify-reset-code-form').hidden = true;
     $('#reset-password-form').hidden = true;
     $('#forgot-password-form').hidden = false;
     $('.tabs').hidden = true;
     $('.auth-switch-copy').hidden = true;
     $('#auth-error').hidden = true;
     $('#auth-title').textContent = 'Recuperar palavra-passe';
-    $('#auth-description').textContent = 'Receba um código de 6 dígitos no seu e-mail.';
+    $('#auth-description').textContent = 'Indique o seu e-mail para receber o código de 6 dígitos.';
     const loginEmail = $('#login-form').elements.email.value.trim();
     if (loginEmail) $('#forgot-password-form').elements.email.value = loginEmail;
     $('#forgot-password-form').elements.email.focus();
@@ -1051,12 +1055,60 @@ function bind() {
     try {
       const res = await api('/api/auth/forgot-password', { method: 'POST', body: { email } });
       resetEmailPending = email;
+      resetTokenPending = '';
       $('#reset-email-label').textContent = email;
+      form.hidden = true;
+      $('#verify-reset-code-form').hidden = false;
+      $('#verify-reset-code-form').reset();
+      $('#auth-title').textContent = 'Confirmar código';
+      $('#auth-description').textContent = 'Passo 1 de 2 · Valide o código enviado para o seu e-mail.';
+      $('#verify-reset-code-form').elements.code.focus();
+      toast(res.message || 'Código enviado para o seu e-mail.', 'ok');
+    } catch (error) {
+      $('#auth-error').textContent = error.message;
+      $('#auth-error').hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('#resend-reset-code-btn')?.addEventListener('click', async () => {
+    if (!resetEmailPending) return;
+    const btn = $('#resend-reset-code-btn');
+    $('#auth-error').hidden = true;
+    btn.disabled = true;
+    try {
+      const res = await api('/api/auth/forgot-password', { method: 'POST', body: { email: resetEmailPending } });
+      toast(res.message || 'Novo código enviado.', 'ok');
+    } catch (error) {
+      $('#auth-error').textContent = error.message;
+      $('#auth-error').hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#verify-reset-code-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = $('button[type="submit"]', form);
+    const code = form.elements.code.value.replace(/\D/g, '');
+    $('#auth-error').hidden = true;
+    button.disabled = true;
+    try {
+      const res = await api('/api/auth/verify-reset-code', {
+        method: 'POST',
+        body: { email: resetEmailPending, code },
+      });
+      resetTokenPending = res.resetToken;
+      $('#reset-email-confirmed').textContent = resetEmailPending;
       form.hidden = true;
       $('#reset-password-form').hidden = false;
       $('#reset-password-form').reset();
-      $('#reset-password-form').elements.code.focus();
-      toast(res.message || 'Código enviado para o seu e-mail.', 'ok');
+      $('#auth-title').textContent = 'Nova palavra-passe';
+      $('#auth-description').textContent = 'Passo 2 de 2 · Defina uma nova palavra-passe segura.';
+      $('#reset-password-form').elements.newPassword.focus();
+      toast('Código confirmado! Defina a sua nova palavra-passe.', 'ok');
     } catch (error) {
       $('#auth-error').textContent = error.message;
       $('#auth-error').hidden = false;
@@ -1069,7 +1121,6 @@ function bind() {
     event.preventDefault();
     const form = event.currentTarget;
     const button = $('button[type="submit"]', form);
-    const code = form.elements.code.value.replace(/\D/g, '');
     const newPassword = form.elements.newPassword.value;
     const confirmPassword = form.elements.confirmPassword.value;
     $('#auth-error').hidden = true;
@@ -1082,11 +1133,13 @@ function bind() {
     try {
       const res = await api('/api/auth/reset-password', {
         method: 'POST',
-        body: { email: resetEmailPending, code, newPassword },
+        body: { email: resetEmailPending, resetToken: resetTokenPending, newPassword },
       });
       toast(res.message || 'Palavra-passe atualizada com sucesso!', 'ok');
+      const doneEmail = resetEmailPending;
+      resetTokenPending = '';
       setAuthMode('login');
-      $('#login-form').elements.email.value = resetEmailPending;
+      $('#login-form').elements.email.value = doneEmail;
       $('#login-form').elements.password.value = '';
       $('#login-form').elements.password.focus();
     } catch (error) {
