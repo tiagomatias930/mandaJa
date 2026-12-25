@@ -195,6 +195,18 @@ async function sendVerificationEmail(to, name, code) {
   });
 }
 
+async function sendPasswordResetEmail(to, name, code) {
+  if (!config.resend.apiKey) {
+    throw new Error('O envio de códigos por e-mail não está configurado. Contacte o suporte.');
+  }
+  return sendLoggedEmail({
+    to,
+    subject: 'MandaJa — recuperação de palavra-passe',
+    message: `Olá, ${String(name || '').trim().split(/\s+/)[0] || 'utilizador'}!\n\nRecebemos um pedido para redefinir a sua palavra-passe na MandaJa.\n\nO seu código de recuperação é: ${code}\n\nO código expira em 15 minutos. Se não fez este pedido, ignore esta mensagem e a sua palavra-passe permanecerá inalterada.`,
+    kind: 'password_reset',
+  });
+}
+
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -321,5 +333,5 @@ async function runScheduledTasks() {
 module.exports = {
   addNotification, notifyAll, listFor, markRead, markAllRead,
   sendReminder, stats, startScheduler, runScheduledTasks, luandaNow, sendWithdrawalAvailabilityNotice,
-  sendTestEmail, sendVerificationEmail,
+  sendTestEmail, sendVerificationEmail, sendPasswordResetEmail,
 };

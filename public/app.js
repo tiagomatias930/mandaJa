@@ -862,6 +862,8 @@ function bind() {
     $('#login-form').hidden = registering;
     $('#register-form').hidden = !registering;
     $('#email-verification-form').hidden = true;
+    $('#forgot-password-form').hidden = true;
+    $('#reset-password-form').hidden = true;
     $('.tabs').hidden = false;
     $('.auth-switch-copy').hidden = false;
     $('#auth-title').textContent = registering ? 'Crie a sua conta' : 'Bem-vindo de volta';
@@ -884,6 +886,81 @@ function bind() {
 
   $('#login-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(e.target, 'login'); });
   $('#register-form').addEventListener('submit', (e) => { e.preventDefault(); submitAuth(e.target, 'register'); });
+
+  let resetEmailPending = '';
+  const showForgotPassword = () => {
+    $('#login-form').hidden = true;
+    $('#register-form').hidden = true;
+    $('#email-verification-form').hidden = true;
+    $('#reset-password-form').hidden = true;
+    $('#forgot-password-form').hidden = false;
+    $('.tabs').hidden = true;
+    $('.auth-switch-copy').hidden = true;
+    $('#auth-error').hidden = true;
+    $('#auth-title').textContent = 'Recuperar palavra-passe';
+    $('#auth-description').textContent = 'Receba um código de 6 dígitos no seu e-mail.';
+    const loginEmail = $('#login-form').elements.email.value.trim();
+    if (loginEmail) $('#forgot-password-form').elements.email.value = loginEmail;
+    $('#forgot-password-form').elements.email.focus();
+  };
+  $('#forgot-password-open')?.addEventListener('click', showForgotPassword);
+  $$('[data-back-login]').forEach((btn) => btn.addEventListener('click', () => setAuthMode('login')));
+
+  $('#forgot-password-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = $('button[type="submit"]', form);
+    const email = form.elements.email.value.trim().toLowerCase();
+    $('#auth-error').hidden = true;
+    button.disabled = true;
+    try {
+      const res = await api('/api/auth/forgot-password', { method: 'POST', body: { email } });
+      resetEmailPending = email;
+      $('#reset-email-label').textContent = email;
+      form.hidden = true;
+      $('#reset-password-form').hidden = false;
+      $('#reset-password-form').reset();
+      $('#reset-password-form').elements.code.focus();
+      toast(res.message || 'Código enviado para o seu e-mail.', 'ok');
+    } catch (error) {
+      $('#auth-error').textContent = error.message;
+      $('#auth-error').hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('#reset-password-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = $('button[type="submit"]', form);
+    const code = form.elements.code.value.replace(/\D/g, '');
+    const newPassword = form.elements.newPassword.value;
+    const confirmPassword = form.elements.confirmPassword.value;
+    $('#auth-error').hidden = true;
+    if (newPassword !== confirmPassword) {
+      $('#auth-error').textContent = 'As palavras-passe não coincidem.';
+      $('#auth-error').hidden = false;
+      return;
+    }
+    button.disabled = true;
+    try {
+      const res = await api('/api/auth/reset-password', {
+        method: 'POST',
+        body: { email: resetEmailPending, code, newPassword },
+      });
+      toast(res.message || 'Palavra-passe atualizada com sucesso!', 'ok');
+      setAuthMode('login');
+      $('#login-form').elements.email.value = resetEmailPending;
+      $('#login-form').elements.password.value = '';
+      $('#login-form').elements.password.focus();
+    } catch (error) {
+      $('#auth-error').textContent = error.message;
+      $('#auth-error').hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  });
   $('#email-verification-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;

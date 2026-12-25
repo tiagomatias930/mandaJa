@@ -216,6 +216,91 @@ module.exports = function registerAuthRoutes(app) {
     };
   });
 
+  app.post('/api/auth/forgot-password', async ({ body }) => {
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!validEmail(email)) throw new HttpError(400, 'E-mail inválido.', 'INVALID_EMAIL');
+    if (!config.resend.apiKey) {
+      throw new HttpError(503, 'A recuperação por e-mail ainda não está configurada. Contacte o suporte.', 'EMAIL_DELIVERY_NOT_CONFIGURED');
+    }
+
+    const neutral = {
+      sent: true,
+      message: 'Se este e-mail estiver registado, enviámos um código de 6 dígitos para recuperar a palavra-passe.',
+    };
+    const user = store.state.users.find((entry) => entry.email === email);
+    if (!user || user.blocked) return { body: neutral };
+
+    const now = Date.now();
+    const sendTimes = (user.passwordResetSendTimes || []).filter((stamp) => now - Date.parse(stamp) < 60 * 60_000);
+    user.passwordResetSendTimes = sendTimes;
+    if (sendTimes.length >= 5) {
+      throw new HttpError(429, 'Atingiu o limite de pedidos de recuperação. Tente novamente dentro de uma hora.', 'RESET_LIMIT');
+    }
+    if (user.passwordResetSentAt && now - Date.parse(user.passwordResetSentAt) < 60_000) {
+      throw new HttpError(429, 'Aguarde um minuto antes de pedir outro código.', 'RESET_COOLDOWN');
+    }
+
+    const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+    user.passwordResetHash = otpHash(user.id, `reset:${code}`);
+    user.passwordResetExpiresAt = new Date(now + 15 * 60_000).toISOString();
+    user.passwordResetAttempts = 0;
+    user.passwordResetSentAt = new Date(now).toISOString();
+    user.passwordResetSendTimes = [...sendTimes, user.passwordResetSentAt];
+    store.save();
+
+    try {
+      await notifications.sendPasswordResetEmail(user.email, user.name, code);
+    } catch (error) {
+      console.error('[recuperação de palavra-passe] falha no envio:', error.message);
+      throw new HttpError(502, 'Não foi possível enviar o código de recuperação. Tente novamente em instantes.', 'RESET_EMAIL_FAILED');
+    }
+
+    return { body: neutral };
+  });
+
+  app.post('/api/auth/reset-password', async ({ body }) => {
+    const email = String(body.email || '').trim().toLowerCase();
+    const code = String(body.code || '').replace(/\D/g, '');
+    const newPassword = String(body.newPassword || '');
+
+    if (!validEmail(email)) throw new HttpError(400, 'E-mail inválido.', 'INVALID_EMAIL');
+    if (!/^\d{6}$/.test(code)) throw new HttpError(400, 'Indique o código de 6 dígitos enviado por e-mail.', 'INVALID_RESET_CODE');
+    if (newPassword.length < 6) throw new HttpError(400, 'A nova palavra-passe deve ter pelo menos 6 caracteres.', 'INVALID_PASSWORD');
+
+    const user = store.state.users.find((entry) => entry.email === email);
+    if (!user || !user.passwordResetHash || !user.passwordResetExpiresAt) {
+      throw new HttpError(400, 'Código inválido ou expirado. Peça um novo código.', 'RESET_INVALID');
+    }
+    if (Date.now() > Date.parse(user.passwordResetExpiresAt)) {
+      delete user.passwordResetHash;
+      delete user.passwordResetExpiresAt;
+      user.passwordResetAttempts = 0;
+      store.save();
+      throw new HttpError(400, 'O código expirou. Peça um novo código.', 'RESET_EXPIRED');
+    }
+    if ((user.passwordResetAttempts || 0) >= 5) {
+      throw new HttpError(429, 'Muitas tentativas inválidas. Peça um novo código.', 'RESET_MAX_ATTEMPTS');
+    }
+
+    const expected = Buffer.from(user.passwordResetHash, 'hex');
+    const actual = Buffer.from(otpHash(user.id, `reset:${code}`), 'hex');
+    if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+      user.passwordResetAttempts = (user.passwordResetAttempts || 0) + 1;
+      store.save();
+      throw new HttpError(400, 'Código inválido. Verifique o seu e-mail e tente novamente.', 'RESET_INVALID');
+    }
+
+    user.password = hashPassword(newPassword);
+    delete user.passwordResetHash;
+    delete user.passwordResetExpiresAt;
+    delete user.passwordResetSentAt;
+    user.passwordResetAttempts = 0;
+    user.passwordChangedAt = new Date().toISOString();
+    store.save();
+
+    return { body: { ok: true, message: 'Palavra-passe atualizada com sucesso. Já pode iniciar sessão.' } };
+  });
+
   app.post('/api/auth/logout', async (ctx) => ({
     headers: { 'Set-Cookie': sessionCookieHeader('', ctx.req, 0) },
     body: { ok: true },

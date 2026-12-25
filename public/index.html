@@ -95,6 +95,31 @@
               <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="password" name="password" placeholder="A sua palavra-passe" data-i18n-placeholder="auth.phPassword" required autocomplete="current-password"></span>
             </label>
             <button type="submit" class="btn primary"><span data-i18n="auth.btnLogin">Entrar na minha conta</span> <span aria-hidden="true">→</span></button>
+            <button type="button" id="forgot-password-open" class="link-btn" style="justify-self:center;margin-top:4px;">Esqueceu a palavra-passe?</button>
+          </form>
+
+          <form id="forgot-password-form" class="auth-form" hidden>
+            <p class="auth-hint">Indique o seu e-mail e enviaremos um código de 6 dígitos para definir uma nova palavra-passe.</p>
+            <label><span>Email</span>
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-mail"/></svg><input type="email" name="email" placeholder="nome@exemplo.com" required autocomplete="email"></span>
+            </label>
+            <button type="submit" class="btn primary"><span>Enviar código</span> <span aria-hidden="true">→</span></button>
+            <button type="button" class="btn secondary" data-back-login>Voltar ao login</button>
+          </form>
+
+          <form id="reset-password-form" class="auth-form" hidden>
+            <p class="auth-hint">Introduza o código de 6 dígitos enviado para <strong id="reset-email-label"></strong> e a sua nova palavra-passe.</p>
+            <label><span>Código de recuperação</span>
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-mail"/></svg><input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required></span>
+            </label>
+            <label><span>Nova palavra-passe</span>
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="password" name="newPassword" placeholder="Pelo menos 6 caracteres" minlength="6" required autocomplete="new-password"></span>
+            </label>
+            <label><span>Confirmar nova palavra-passe</span>
+              <span class="auth-input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input type="password" name="confirmPassword" placeholder="Repita a nova palavra-passe" minlength="6" required autocomplete="new-password"></span>
+            </label>
+            <button type="submit" class="btn primary"><span>Guardar nova palavra-passe</span> <span aria-hidden="true">→</span></button>
+            <button type="button" class="btn secondary" data-back-login>Voltar ao login</button>
           </form>
 
           <form id="register-form" class="auth-form" hidden role="tabpanel" aria-labelledby="register-tab">
