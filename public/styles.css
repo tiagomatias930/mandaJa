@@ -370,13 +370,91 @@ button:disabled { cursor: not-allowed; }
 .profile-panel { padding: 6px 16px; }
 .screen#screen-profile > .profile-panel { margin-bottom: 14px; }
 .push-panel { margin-top: 14px; padding: 16px; }
-.schedule-panel { display: grid; gap: 13px; }
-.schedule-panel .field-label { margin: 0; }
+.schedule-panel { display: grid; gap: 16px; padding: 20px; }
+.schedule-panel .field-label { display: grid; gap: 7px; margin: 0; }
+.schedule-panel .field-label > span { font-size: 12px; font-weight: 700; color: var(--muted); }
 .schedule-panel #schedule-save:disabled { opacity: 1; color: #75819a; background: #e1e6ef; border-color: #e1e6ef; box-shadow: none; cursor: not-allowed; }
 :root[data-theme="dark"] .schedule-panel #schedule-save:disabled { color: #9ba8c0; background: #2a354a; border-color: #2a354a; }
-.schedule-intro { margin: 0 0 2px; line-height: 1.5; }
-.schedule-panel input[type=date] { width: 100%; min-height: 48px; padding: 11px 13px; border: 1px solid #dfe7f5; border-radius: 13px; color: var(--ink); background: #f9fbff; font: inherit; }
-.schedule-panel input[type=date]:focus { outline: 0; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(47,107,255,.1); }
+.schedule-intro { margin: 0; line-height: 1.5; }
+#user-deposit-day,
+input[type="date"],
+.schedule-panel input[type="date"] {
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 14px;
+  border: 1px solid #dfe7f5;
+  border-radius: 13px;
+  color: var(--ink);
+  background-color: #f9fbff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  color-scheme: light;
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+#user-deposit-day {
+  padding-right: 42px;
+}
+input[type="date"]:hover:not(:disabled),
+.schedule-panel input[type="date"]:hover:not(:disabled) {
+  border-color: #b9c9ea;
+}
+input[type="date"]:focus,
+.schedule-panel input[type="date"]:focus {
+  outline: 0;
+  border-color: var(--blue);
+  background-color: #fff;
+  box-shadow: 0 0 0 4px rgba(47, 107, 255, .12);
+}
+input[type="date"]:disabled,
+#user-deposit-day:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+input[type="date"]::-webkit-datetime-edit {
+  padding: 0;
+}
+input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 9px;
+  background-color: rgba(47, 107, 255, .1);
+  cursor: pointer;
+  transition: background-color .15s ease, transform .12s ease;
+}
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  background-color: rgba(47, 107, 255, .18);
+  transform: scale(1.04);
+}
+:root[data-theme="dark"] input[type="date"],
+:root[data-theme="dark"] .schedule-panel input[type="date"] {
+  color-scheme: dark;
+  border-color: var(--line);
+  background-color: #131d30;
+}
+:root[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  background-color: rgba(126, 166, 255, .16);
+}
+:root[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  background-color: rgba(126, 166, 255, .28);
+}
+#schedule-status:not(:empty) {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(47, 107, 255, .07);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+}
 .profile-row { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; text-align: left; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .profile-row:last-child { border-bottom: 0; }
 button.profile-row:hover { background: #fbfcff; }
