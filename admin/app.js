@@ -11,6 +11,7 @@ function esc(t) { return String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&am
 
 const STATUS = {
   accepted: 'Confirmado', pending: 'Pendente', rejected: 'Recusado',
+  failed: 'Recusado', cancelled: 'Cancelado', canceled: 'Cancelado', expired: 'Expirado',
 };
 
 function toast(message, type = '') {

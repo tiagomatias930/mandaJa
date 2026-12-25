@@ -123,14 +123,50 @@ td small { display: block; color: var(--muted); }
 }
 
 /* Lembretes e notificações */
-select, textarea { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; background: #fbfcff; outline: none; color: var(--ink); }
-select:focus, textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(47,107,255,.1); }
+select, textarea { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; background: #fbfcff; outline: none; color: var(--ink); font: inherit; transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 46px;
+  padding-right: 42px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7b9d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px 16px;
+  cursor: pointer;
+}
+select:hover:not(:disabled), textarea:hover:not(:disabled) { border-color: #b9c9ea; }
+select:focus, textarea:focus { border-color: var(--blue); background-color: #fff; box-shadow: 0 0 0 4px rgba(47,107,255,.12); }
+select option { background: #fff; color: var(--ink); padding: 8px; }
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  vertical-align: middle;
+  border-radius: 6px;
+  border: 1.5px solid #cbd5e1;
+  background-color: #fbfcff;
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+input[type="checkbox"]:focus-visible { outline: 0; box-shadow: 0 0 0 4px rgba(47,107,255,.16); }
+input[type="checkbox"]:checked {
+  border-color: var(--blue);
+  background-color: var(--blue);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5L20 7'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 12px 12px;
+}
 textarea { resize: vertical; line-height: 1.5; }
 .form-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .muted { color: var(--muted); font-size: 13px; }
 .log-title { margin-top: 26px !important; }
-.log-item { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); padding: 9px 0; font-size: 12px; }
-.log-item:last-child { border-bottom: 0; }
+.log-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcff; padding: 12px 14px; margin-bottom: 10px; font-size: 12px; }
+.log-item:last-child { margin-bottom: 0; }
 .log-item strong { display: block; }
 .log-item small { display: block; }
 .badge.sent { background: #e2f8ef; color: var(--green); }

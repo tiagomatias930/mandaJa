@@ -223,7 +223,16 @@ const STATUS = {
   accepted: { label: 'Confirmado', cls: 'accepted' },
   pending: { label: 'Pendente', cls: 'pending' },
   rejected: { label: 'Recusado', cls: 'rejected' },
+  failed: { label: 'Recusado', cls: 'rejected' },
+  cancelled: { label: 'Cancelado', cls: 'rejected' },
+  canceled: { label: 'Cancelado', cls: 'rejected' },
+  expired: { label: 'Expirado', cls: 'rejected' },
 };
+
+function resolveDepositStatus(raw) {
+  const key = String(raw || '').trim().toLowerCase();
+  return STATUS[key] || { label: raw ? String(raw) : 'Pendente', cls: key || 'pending' };
+}
 
 function loading(on) { $('#loading').hidden = !on; }
 
@@ -282,6 +291,7 @@ async function api(path, options = {}) {
   let response;
   try {
     response = await fetch(path, {
+      cache: 'no-store',
       ...options,
       credentials: 'same-origin',
       headers,
@@ -671,15 +681,15 @@ function renderWithdrawals() {
 }
 
 function itemHtml(deposit) {
-  const status = STATUS[deposit.status] || STATUS.pending;
+  const status = resolveDepositStatus(deposit.status);
   const date = deposit.statusDatetime || deposit.createdAt;
   return `<div class="list-item">
     <div class="list-icon"><svg class="ic"><use href="#i-deposit"/></svg></div>
     <div class="list-main">
       <strong>Depósito · ${esc(deposit.referenceId || '—')}</strong>
-      <small>${esc(dateFmt(date))} · <span class="badge ${status.cls}">${status.label}</span></small>
+      <small>${esc(dateFmt(date))} · <span class="badge ${status.cls}">${esc(status.label)}</span></small>
     </div>
-    <div class="list-amount">${deposit.status === 'accepted' ? '+' : ''}${money(deposit.amount)}<small>AOA</small></div>
+    <div class="list-amount">${String(deposit.status || '').toLowerCase() === 'accepted' ? '+' : ''}${money(deposit.amount)}<small>AOA</small></div>
   </div>`;
 }
 
@@ -696,8 +706,11 @@ function withdrawalHistoryHtml(withdrawal) {
 }
 
 function renderRecent() {
+  const sourceDeposits = Array.isArray(state.deposits) && state.deposits.length
+    ? state.deposits
+    : (state.me?.recentDeposits || []);
   const list = [
-    ...(state.me?.recentDeposits || []).map((item) => ({ ...item, kind: 'deposit', sortAt: item.statusDatetime || item.createdAt })),
+    ...sourceDeposits.map((item) => ({ ...item, kind: 'deposit', sortAt: item.statusDatetime || item.createdAt })),
     ...state.withdrawals.map((item) => ({ ...item, kind: 'withdrawal', sortAt: item.statusDatetime || item.reviewedAt || item.createdAt })),
   ].sort((a, b) => new Date(b.sortAt) - new Date(a.sortAt)).slice(0, 5);
   $('#recent-list').innerHTML = list.length
