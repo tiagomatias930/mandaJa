@@ -1338,15 +1338,23 @@ const screenParam = params.get('screen');
 if (['home', 'deposit', 'statement', 'profile', 'goals', 'withdrawals', 'support'].includes(screenParam)) {
   state.deepLinkScreen = screenParam;
 }
-if (params.get('deposit') === 'success') {
+const depositResult = params.get('deposit');
+if (depositResult === 'success') {
   toast(window.MandaJaI18n?.t('toast.depositSuccess', 'Pagamento confirmado! O saldo está a ser actualizado.') || 'Pagamento confirmado! O saldo está a ser actualizado.', 'ok');
   history.replaceState({}, '', '/application');
-} else if (params.get('deposit') === 'failure') {
+} else if (depositResult === 'failure') {
   toast(window.MandaJaI18n?.t('toast.depositFailure', 'O pagamento não foi concluído.') || 'O pagamento não foi concluído.', 'error');
   history.replaceState({}, '', '/application');
 }
 
 resumeSession();
+if (depositResult === 'success' || depositResult === 'failure') {
+  setTimeout(() => {
+    api('/api/me/deposits/sync', { method: 'POST' })
+      .then(() => loadMe())
+      .catch(() => {});
+  }, 600);
+}
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

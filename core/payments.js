@@ -98,22 +98,34 @@ function applyCashoutResult(payload) {
 }
 
 async function reconcilePendingDeposits(deposits, wipayClient, { limit = 15, cooldownMs = 10_000 } = {}) {
-  if (!wipayClient?.isConfigured?.() || typeof wipayClient.getPaymentStatus !== 'function') return 0;
+  if (!wipayClient?.isConfigured?.()) return 0;
   const now = Date.now();
   const candidates = deposits
-    .filter((d) => d.status === 'pending' && d.wipayId)
+    .filter((d) => d.status === 'pending' && (d.wipayId || d.referenceId))
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-    .filter((d) => now - (syncCooldown.get(d.id) || 0) >= cooldownMs)
+    .filter((d) => cooldownMs <= 0 || now - (syncCooldown.get(d.id) || 0) >= cooldownMs)
     .slice(0, limit);
 
   let updated = 0;
   for (const deposit of candidates) {
     syncCooldown.set(deposit.id, now);
     try {
-      const remote = await wipayClient.getPaymentStatus(deposit.wipayId);
-      if (!remote || !remote.status) continue;
-      const result = applyResult(remote);
-      if (result.found && !result.duplicate && !result.pending) updated++;
+      const remote = deposit.wipayId && typeof wipayClient.getPaymentStatus === 'function'
+        ? await wipayClient.getPaymentStatus(deposit.wipayId)
+        : typeof wipayClient.getPaymentStatusByReference === 'function'
+          ? await wipayClient.getPaymentStatusByReference(deposit.referenceId)
+          : null;
+      if (!remote) continue;
+      if (remote.id && !deposit.wipayId) {
+        deposit.wipayId = remote.id;
+        store.save();
+      }
+      if (!remote.status) continue;
+      const result = applyResult({ ...remote, reference_id: remote.reference_id || deposit.referenceId });
+      if (result.found && !result.duplicate && !result.pending) {
+        updated++;
+        console.info('[wipay] depósito reconciliado', deposit.referenceId, '→', result.deposit?.status);
+      }
     } catch (error) {
       console.warn('[wipay] falha ao reconciliar depósito pendente', deposit.referenceId, error?.message || error);
     }

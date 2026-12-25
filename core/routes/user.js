@@ -91,6 +91,27 @@ module.exports = function registerUserRoutes(app) {
     };
   });
 
+  app.post('/api/me/deposits/sync', async (ctx) => {
+    requireUser(ctx);
+    const updated = await reconcilePendingDeposits(depositsOf(ctx.user.id), wipay, { limit: 25, cooldownMs: 0 });
+    return {
+      body: {
+        updated,
+        deposits: depositsOf(ctx.user.id).map((d) => ({
+          id: d.id,
+          referenceId: d.referenceId,
+          amount: Number(d.amount),
+          currency: d.currency || 'aoa',
+          status: d.status,
+          statusReason: d.statusReason,
+          statusDatetime: d.statusDatetime,
+          createdAt: d.createdAt,
+          processor: d.processor,
+        })),
+      },
+    };
+  });
+
   app.post('/api/deposits', async (ctx) => {
     const user = requireUser(ctx);
     const rawAmount = Number(ctx.body.amount);
@@ -112,8 +133,8 @@ module.exports = function registerUserRoutes(app) {
       amount,
       referenceId,
       customer: user.phone,
-      successUrl: `${publicUrl}/application?deposit=success`,
-      failureUrl: `${publicUrl}/application?deposit=failure`,
+      successUrl: `${publicUrl}/application?deposit=success&ref=${encodeURIComponent(referenceId)}`,
+      failureUrl: `${publicUrl}/application?deposit=failure&ref=${encodeURIComponent(referenceId)}`,
       callbackUrl: `${publicUrl}/api/webhooks/wipay`,
     });
 

@@ -73,8 +73,23 @@ async function createPayment({ amount, referenceId, customer, successUrl, failur
     if (!location) throw new HttpError(502, 'A WiPay não devolveu o URL de pagamento.', 'WIPAY_NO_LOCATION');
     let wipayId = null;
     try {
-      wipayId = new URL(location).searchParams.get('id') || null;
+      const parsed = new URL(location);
+      wipayId = parsed.searchParams.get('id')
+        || parsed.searchParams.get('payment_id')
+        || parsed.searchParams.get('paymentId')
+        || parsed.searchParams.get('transaction_id')
+        || parsed.searchParams.get('uuid')
+        || null;
+      if (!wipayId) {
+        const segments = parsed.pathname.split('/').filter(Boolean);
+        const last = segments[segments.length - 1] || '';
+        const GENERIC = new Set(['pay', 'payment', 'payments', 'checkout', 'host', 'hosts', 'confirm']);
+        if (last.length >= 8 && !GENERIC.has(last.toLowerCase())) wipayId = last;
+      }
     } catch { /* ignora URL malformada */ }
+    if (!wipayId) {
+      console.warn('[wipay] createPayment não encontrou wipayId no redirect:', location.slice(0, 180));
+    }
     return { checkoutUrl: location, wipayId };
   }
 
@@ -133,20 +148,10 @@ async function createCashout({ amount, referenceId, iban }) {
   };
 }
 
-async function getPaymentStatus(wipayId) {
-  if (!wipayId || !isConfigured()) return null;
-  const token = await getToken('payment');
-  const response = await fetch(`${config.wipay.baseUrl}/v1/hosts/payments/${encodeURIComponent(wipayId)}`, {
-    method: 'GET',
-    headers: {
-      Accept: 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    signal: AbortSignal.timeout(5_000),
-  });
-  if (!response.ok) return null;
-  const raw = await response.json().catch(() => null);
-  const data = raw?.data && typeof raw.data === 'object' ? raw.data : raw;
+function normalizePaymentPayload(raw, fallbackId = null) {
+  const data = raw?.data && typeof raw.data === 'object' && !Array.isArray(raw.data)
+    ? raw.data
+    : raw;
   if (!data || typeof data !== 'object') return null;
 
   const transactions = Array.isArray(data.transactions) ? data.transactions : [];
@@ -168,7 +173,7 @@ async function getPaymentStatus(wipayId) {
     || null;
 
   return {
-    id: data.id || wipayId,
+    id: data.id || fallbackId,
     reference_id: data.reference_id || data.referenceId || latestTx?.reference_id || null,
     status: resolvedStatus,
     amount: data.amount || latestTx?.amount || null,
@@ -176,6 +181,51 @@ async function getPaymentStatus(wipayId) {
     status_datetime: data.status_datetime || latestTx?.status_datetime || null,
     processor: data.processor || latestTx?.processor || null,
   };
+}
+
+async function getPaymentStatus(wipayId) {
+  if (!wipayId || !isConfigured()) return null;
+  const token = await getToken('payment');
+  const response = await fetch(`${config.wipay.baseUrl}/v1/hosts/payments/${encodeURIComponent(wipayId)}`, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    console.warn('[wipay] getPaymentStatus falhou', wipayId, response.status, detail.slice(0, 200));
+    return null;
+  }
+  const raw = await response.json().catch(() => null);
+  return normalizePaymentPayload(raw, wipayId);
+}
+
+async function getPaymentStatusByReference(referenceId) {
+  if (!referenceId || !isConfigured()) return null;
+  const token = await getToken('payment');
+  const url = `${config.wipay.baseUrl}/v1/hosts/payments?reference_id=${encodeURIComponent(referenceId)}`;
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    console.warn('[wipay] getPaymentStatusByReference falhou', referenceId, response.status, detail.slice(0, 200));
+    return null;
+  }
+  const raw = await response.json().catch(() => null);
+  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : Array.isArray(raw?.items) ? raw.items : null;
+  const match = list
+    ? list.find((item) => (item?.reference_id || item?.referenceId) === referenceId) || null
+    : raw;
+  return normalizePaymentPayload(match, null);
 }
 
 /**
@@ -200,4 +250,4 @@ async function verifySignature(rawBody, signatureHeader) {
   return matches(token);
 }
 
-module.exports = { isConfigured, getToken, createPayment, getPaymentStatus, createCashout, verifySignature };
+module.exports = { isConfigured, getToken, createPayment, getPaymentStatus, getPaymentStatusByReference, createCashout, verifySignature };
