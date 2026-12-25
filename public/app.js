@@ -20,9 +20,6 @@ const state = {
   deposits: [],
   notifications: [],
   goals: [],
-  budgetSummary: null,
-  budgetTemplates: [],
-  budgetTab: 'overview',
   withdrawals: [],
   supportTickets: [],
   notificationBaselineLoaded: false,
@@ -416,14 +413,8 @@ async function loadMe({ silent = false } = {}) {
       else { setOfflineMode(true); showAuth('Ligue-se à internet para iniciar sessão pela primeira vez.'); }
       return;
     }
-    const [me, deposits, notifications, goals, withdrawals, budgetSummary, budgetTemplates] = await Promise.all([
-      api('/api/me'),
-      api('/api/me/deposits'),
-      api('/api/me/notifications'),
-      api('/api/me/goals'),
-      api('/api/me/withdrawals'),
-      api('/api/me/budgets/summary').catch(() => null),
-      api('/api/me/budgets/templates').catch(() => null),
+    const [me, deposits, notifications, goals, withdrawals] = await Promise.all([
+      api('/api/me'), api('/api/me/deposits'), api('/api/me/notifications'), api('/api/me/goals'), api('/api/me/withdrawals'),
     ]);
     const notificationStorageKey = `mandaja_notification_ids:${me.user.id}`;
     const sameUser = state.me?.user?.id === me.user.id;
@@ -446,8 +437,6 @@ async function loadMe({ silent = false } = {}) {
     state.unread = notifications.unread;
     state.goals = goals.goals;
     state.withdrawals = withdrawals.withdrawals;
-    state.budgetSummary = budgetSummary;
-    state.budgetTemplates = budgetTemplates?.templates || [];
     setOfflineMode(false);
     saveOfflineSnapshot();
     newNotifications.forEach(playNotificationSound);
@@ -595,7 +584,6 @@ function showApp() {
   renderNotifications();
   renderGoals();
   renderWithdrawals();
-  renderBudgets();
   if (state.deepLinkScreen) {
     go(state.deepLinkScreen);
     state.deepLinkScreen = null;
@@ -673,309 +661,6 @@ function getWithdrawalLabels() {
     rejected: tr('wd.statusRejected', 'Recusado'),
     failed: tr('wd.statusFailed', 'Em verificação pela MandaJá'),
   };
-}
-
-function renderBudgets() {
-  const screen = $('#screen-budgets');
-  if (!screen) return;
-  const s = state.budgetSummary;
-  const freeEl = $('#budget-free-to-spend');
-  const untouchEl = $('#budget-untouchable');
-  const tightBanner = $('#budget-tight-banner');
-  const templatesEl = $('#budget-templates');
-  const envelopesEl = $('#budget-envelopes-list');
-  const entryEnvSelect = $('#budget-entry-envelope');
-  const expectedEl = $('#budget-expected-list');
-  const reflectionsEl = $('#budget-reflections-list');
-
-  if (templatesEl) {
-    templatesEl.innerHTML = state.budgetTemplates.map((t) =>
-      `<button type="button" class="budget-template-btn" data-apply-template="${esc(t.id)}"><strong>${esc(t.name)}</strong><small>${esc(t.description)}</small></button>`
-    ).join('') || '<div class="empty">Sem modelos disponíveis.</div>';
-  }
-  if (!s) {
-    if (envelopesEl) envelopesEl.innerHTML = '<div class="empty">Orçamento indisponível. Verifique a migração da base de dados.</div>';
-    return;
-  }
-
-  if (freeEl) freeEl.textContent = `${money(s.shield?.freeToSpend || 0)} AOA`;
-  if (untouchEl) untouchEl.textContent = `${money(s.shield?.untouchableBalance || 0)} AOA`;
-  if (tightBanner) {
-    tightBanner.hidden = !s.totals?.tightMonth;
-    const msgEl = $('#budget-tight-message');
-    if (msgEl && s.totals?.message) msgEl.textContent = s.totals.message;
-  }
-
-  const modeEl = $('#budget-income-mode');
-  const salaryEl = $('#budget-monthly-salary');
-  if (modeEl) modeEl.value = s.profile?.incomeMode || 'fixed';
-  if (salaryEl && document.activeElement !== salaryEl) {
-    salaryEl.value = s.profile?.monthlySalary ? money(s.profile.monthlySalary) : '';
-  }
-  const effEl = $('#budget-effective-income');
-  const expPendingEl = $('#budget-expected-pending');
-  if (effEl) effEl.textContent = `${money(s.income?.effectiveIncome || 0)} AOA`;
-  if (expPendingEl) expPendingEl.textContent = `${money(s.income?.expectedPending || 0)} AOA`;
-
-  const envelopes = s.envelopes || [];
-  if (envelopesEl) {
-    envelopesEl.innerHTML = envelopes.length ? envelopes.map((env) => {
-      const pct = Math.min(100, Number(env.percentUsed || 0));
-      const cls = env.alertLevel === 'exceeded' ? 'over' : env.alertLevel === 'warning' ? 'warn' : '';
-      return `<div class="list-item"><div class="list-main"><strong>${esc(env.name)}</strong><small>${money(env.spent)} / ${money(env.monthlyLimit)} AOA · Restam ${money(env.remaining)} AOA</small><div class="goal-progress ${cls}"><span style="width:${pct}%"></span></div></div><div class="goal-side"><strong>${env.percentUsed}%</strong><button type="button" class="goal-delete-btn" data-delete-envelope="${esc(env.id)}">Eliminar</button></div></div>`;
-    }).join('') : '<div class="empty">Ainda não criou envelopes. Escolha um modelo acima ou adicione o primeiro abaixo.</div>';
-  }
-  if (entryEnvSelect) {
-    entryEnvSelect.innerHTML = envelopes.length
-      ? envelopes.map((env) => `<option value="${esc(env.id)}">${esc(env.name)}</option>`).join('')
-      : '<option value="">Crie um envelope primeiro</option>';
-  }
-
-  const expected = s.expectedEntries || [];
-  if (expectedEl) {
-    expectedEl.innerHTML = expected.length ? expected.map((item) =>
-      `<div class="list-item"><div class="list-main"><strong>${money(item.amount)} AOA</strong><small>${esc(item.note || 'Entrada esperada')}</small></div><div class="budget-entry-actions"><button type="button" class="budget-confirm-btn" data-confirm-expected="${esc(item.id)}">Confirmar</button><button type="button" class="goal-delete-btn" data-delete-budget-entry="${esc(item.id)}">Remover</button></div></div>`
-    ).join('') : '<div class="empty">Nada pendente em "A Receber".</div>';
-  }
-
-  const ms = s.microSavings;
-  if (ms) {
-    const en = $('#budget-micro-enabled');
-    const rate = $('#budget-micro-rate');
-    const rateLbl = $('#budget-micro-rate-label');
-    const unit = $('#budget-micro-unit');
-    const depBtn = $('#budget-micro-deposit-btn');
-    if (en) en.checked = Boolean(ms.enabled);
-    if (rate) rate.value = String(ms.savingsRate ?? 3);
-    if (rateLbl) rateLbl.textContent = `${ms.savingsRate ?? 3}%`;
-    if (unit) unit.value = String(ms.roundingUnit ?? 500);
-    const cEl = $('#budget-micro-constant');
-    const eEl = $('#budget-micro-emergency');
-    const aEl = $('#budget-micro-annual');
-    const vEl = $('#budget-micro-virtual');
-    const tEl = $('#budget-micro-converted');
-    if (cEl) cEl.textContent = `${money(ms.suggestion?.monthlyConstant || 0)} AOA/mês`;
-    if (eEl) eEl.textContent = `${money(ms.suggestion?.monthlyEmergency || 0)} AOA/mês`;
-    if (aEl) aEl.textContent = `${money(ms.suggestion?.annualTotal || 0)} AOA`;
-    if (vEl) vEl.textContent = `${money(ms.virtualBalance || 0)} AOA`;
-    if (tEl) tEl.textContent = `${money(ms.totalConverted || 0)} AOA`;
-    if (depBtn) depBtn.hidden = !(ms.virtualBalance > 0);
-  }
-
-  const reflections = s.shield?.activeReflections || [];
-  if (reflectionsEl) {
-    reflectionsEl.innerHTML = reflections.length ? reflections.map((req) => {
-      const hours = Math.ceil((req.remainingSeconds || 0) / 3600);
-      const statusTxt = req.status === 'ready' ? 'Pronto para prosseguir' : `Pausa ativa (~${hours}h restantes)`;
-      const actionBtn = req.status === 'ready'
-        ? `<button type="button" class="budget-confirm-btn" data-proceed-reflection="${esc(req.id)}">Prosseguir</button>`
-        : '';
-      return `<div class="list-item"><div class="list-main"><strong>${money(req.amount)} AOA · ${req.vaultType === 'constant' ? 'Constante' : 'Emergência'}</strong><small>${statusTxt}${req.reason ? ` · ${esc(req.reason)}` : ''}</small></div><div class="budget-entry-actions">${actionBtn}<button type="button" class="goal-delete-btn" data-cancel-reflection="${esc(req.id)}">Cancelar</button></div></div>`;
-    }).join('') : '<div class="empty">Nenhum pedido de reflexão ativo.</div>';
-  }
-}
-
-async function refreshBudgets() {
-  try {
-    state.budgetSummary = await api('/api/me/budgets/summary');
-    renderBudgets();
-  } catch (err) {
-    toast(err.message, 'error');
-  }
-}
-
-function setBudgetTab(tab) {
-  const allowed = ['overview', 'envelopes', 'savings', 'shield'];
-  const next = allowed.includes(tab) ? tab : 'overview';
-  state.budgetTab = next;
-  $$('[data-budget-tab]').forEach((btn) => {
-    const active = btn.dataset.budgetTab === next;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-selected', active ? 'true' : 'false');
-  });
-  $$('[data-budget-panel]').forEach((panel) => {
-    const active = panel.dataset.budgetPanel === next;
-    panel.classList.toggle('active', active);
-    panel.hidden = !active;
-  });
-}
-
-function bindBudgets() {
-  $$('[data-budget-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => setBudgetTab(btn.dataset.budgetTab));
-  });
-  setBudgetTab(state.budgetTab);
-  $('#budget-profile-form')?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const body = {
-      incomeMode: form.get('incomeMode'),
-      monthlySalary: form.get('monthlySalary') ? parseAmountInput(form.get('monthlySalary')) : 0,
-    };
-    try {
-      state.budgetSummary = await api('/api/me/budgets/profile', { method: 'PUT', body });
-      renderBudgets();
-      toast('Perfil de renda guardado.', 'ok');
-    } catch (err) { toast(err.message, 'error'); }
-  });
-
-  $('#budget-templates')?.addEventListener('click', async (event) => {
-    const btn = event.target.closest('[data-apply-template]');
-    if (!btn) return;
-    try {
-      const res = await api('/api/me/budgets/apply-template', { method: 'POST', body: { templateId: btn.dataset.applyTemplate } });
-      state.budgetSummary = res.summary;
-      renderBudgets();
-      toast('Modelo aplicado com sucesso.', 'ok');
-    } catch (err) { toast(err.message, 'error'); }
-  });
-
-  $('#budget-envelope-form')?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const body = {
-      name: form.get('name'),
-      type: form.get('type'),
-      priority: form.get('priority'),
-      monthlyLimit: parseAmountInput(form.get('monthlyLimit')),
-    };
-    try {
-      await api('/api/me/budgets/envelopes', { method: 'POST', body });
-      event.currentTarget.reset();
-      await refreshBudgets();
-      toast('Envelope criado.', 'ok');
-    } catch (err) { toast(err.message, 'error'); }
-  });
-
-  $('#budget-envelopes-list')?.addEventListener('click', async (event) => {
-    const btn = event.target.closest('[data-delete-envelope]');
-    if (!btn || !window.confirm('Eliminar este envelope e os registos associados?')) return;
-    try {
-      await api(`/api/me/budgets/envelopes/${encodeURIComponent(btn.dataset.deleteEnvelope)}`, { method: 'DELETE' });
-      await refreshBudgets();
-      toast('Envelope eliminado.', 'ok');
-    } catch (err) { toast(err.message, 'error'); }
-  });
-
-  const dirSelect = $('#budget-entry-direction');
-  const envWrap = $('#budget-entry-envelope-wrap');
-  dirSelect?.addEventListener('change', () => {
-    if (envWrap) envWrap.hidden = dirSelect.value !== 'expense';
-  });
-
-  $('#budget-entry-form')?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const direction = String(form.get('direction') || 'expense');
-    const body = {
-      direction,
-      amount: parseAmountInput(form.get('amount')),
-      note: form.get('note'),
-      ...(direction === 'expense' ? { envelopeId: form.get('envelopeId') } : {}),
-    };
-    try {
-      const res = await api('/api/me/budgets/entries', { method: 'POST', body });
-      event.currentTarget.reset();
-      if (envWrap) envWrap.hidden = false;
-      state.budgetSummary = res.summary;
-      renderBudgets();
-      const extra = res.entry?.roundUpAmount > 0 ? ` (+${money(res.entry.roundUpAmount)} AOA no cofrinho)` : '';
-      toast(`Registo guardado${extra}.`, 'ok');
-    } catch (err) { toast(err.message, 'error'); }
-  });
-
-  $('#budget-expected-list')?.addEventListener('click', async (event) => {
-    const confirmBtn = event.target.closest('[data-confirm-expected]');
-    if (confirmBtn) {
-      try {
-        const res = await api(`/api/me/budgets/entries/${encodeURIComponent(confirmBtn.dataset.confirmExpected)}/confirm-income`, { method: 'POST', body: {} });
-        state.budgetSummary = res.summary;
-        renderBudgets();
-        toast('Entrada confirmada no saldo!', 'ok');
-      } catch (err) { toast(err.message, 'error'); }
-      return;
-    }
-    const delBtn = event.target.closest('[data-delete-budget-entry]');
-    if (delBtn) {
-      try {
-        const res = await api(`/api/me/budgets/entries/${encodeURIComponent(delBtn.dataset.deleteBudgetEntry)}`, { method: 'DELETE' });
-        state.budgetSummary = res.summary;
-        renderBudgets();
-        toast('Registo removido.', 'ok');
-      } catch (err) { toast(err.message, 'error'); }
-    }
-  });
-
-  $('#budget-micro-rate')?.addEventListener('input', (event) => {
-    const lbl = $('#budget-micro-rate-label');
-    if (lbl) lbl.textContent = `${event.currentTarget.value}%`;
-  });
-
-  $('#budget-micro-form')?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const body = {
-      enabled: Boolean($('#budget-micro-enabled')?.checked),
-      savingsRate: Number(form.get('savingsRate') || 3),
-      roundingUnit: Number(form.get('roundingUnit') || 500),
-    };
-    try {
-      state.budgetSummary = await api('/api/me/budgets/micro-savings', { method: 'PUT', body });
-      renderBudgets();
-      toast('Regras de micro-poupança guardadas.', 'ok');
-    } catch (err) { toast(err.message, 'error'); }
-  });
-
-  $('#budget-micro-deposit-btn')?.addEventListener('click', async () => {
-    const amt = state.budgetSummary?.microSavings?.virtualBalance || 0;
-    if (amt <= 0) return;
-    if (!window.confirm(`Marcar ${money(amt)} AOA de micro-sobras como depositado na sua poupança?`)) return;
-    try {
-      const res = await api('/api/me/budgets/micro-savings/mark-deposited', { method: 'POST', body: { amount: amt } });
-      state.budgetSummary = res.summary;
-      renderBudgets();
-      toast('Micro-sobras convertidas com sucesso!', 'ok');
-    } catch (err) { toast(err.message, 'error'); }
-  });
-
-  $('#budget-reflection-form')?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const body = {
-      vaultType: form.get('vaultType'),
-      amount: parseAmountInput(form.get('amount')),
-      reason: form.get('reason'),
-    };
-    try {
-      const res = await api('/api/me/budgets/reflection-withdrawal', { method: 'POST', body });
-      event.currentTarget.reset();
-      state.budgetSummary = res.summary;
-      renderBudgets();
-      toast(res.request?.status === 'ready' ? 'Pedido pronto para prosseguir.' : 'Pausa anti-impulso de 24h iniciada.', 'ok');
-    } catch (err) { toast(err.message, 'error'); }
-  });
-
-  $('#budget-reflections-list')?.addEventListener('click', async (event) => {
-    const cancelBtn = event.target.closest('[data-cancel-reflection]');
-    if (cancelBtn) {
-      try {
-        const res = await api(`/api/me/budgets/reflection-withdrawal/${encodeURIComponent(cancelBtn.dataset.cancelReflection)}/cancel`, { method: 'POST', body: {} });
-        state.budgetSummary = res.summary;
-        renderBudgets();
-        toast('Pedido cancelado. Bom autocontrolo!', 'ok');
-      } catch (err) { toast(err.message, 'error'); }
-      return;
-    }
-    const procBtn = event.target.closest('[data-proceed-reflection]');
-    if (procBtn) {
-      try {
-        const res = await api(`/api/me/budgets/reflection-withdrawal/${encodeURIComponent(procBtn.dataset.proceedReflection)}/proceed`, { method: 'POST', body: {} });
-        state.budgetSummary = res.summary;
-        renderBudgets();
-        go('withdrawals');
-      } catch (err) { toast(err.message, 'error'); }
-    }
-  });
 }
 
 function renderWithdrawals() {
@@ -1425,11 +1110,10 @@ function base64UrlBytes(value) {
 
 /* ---------------- Arranque ---------------- */
 bind();
-bindBudgets();
 
 const params = new URLSearchParams(location.search);
 const screenParam = params.get('screen');
-if (['home', 'deposit', 'statement', 'profile', 'goals', 'budgets', 'withdrawals', 'support'].includes(screenParam)) {
+if (['home', 'deposit', 'statement', 'profile', 'goals', 'withdrawals', 'support'].includes(screenParam)) {
   state.deepLinkScreen = screenParam;
 }
 if (params.get('deposit') === 'success') {
