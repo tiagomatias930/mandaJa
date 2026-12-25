@@ -163,6 +163,11 @@ button:disabled { cursor: not-allowed; }
 .btn.primary { background: linear-gradient(100deg, var(--blue), #4b84ff); color: #fff; box-shadow: 0 10px 22px rgba(47,107,255,.28); }
 .btn.secondary { background: #eaf1ff; color: var(--blue); }
 .btn.ghost { background: transparent; color: var(--muted); border: 1.5px solid var(--line); }
+#logout-btn { background: #ffe9ed; color: #c81e3a; border: 1.5px solid #ffc9d3; font-weight: 700; transition: background-color .15s ease, border-color .15s ease, transform .1s ease; }
+#logout-btn:hover { background: #ffd9e0; border-color: #ffb0be; }
+#logout-btn:active { transform: translateY(1px); }
+:root[data-theme="dark"] #logout-btn { background: #3a1d26; color: #ff96a8; border-color: #5c2a38; }
+:root[data-theme="dark"] #logout-btn:hover { background: #4a2330; border-color: #743446; }
 .btn.wide { width: 100%; margin-top: 18px; }
 
 /* ---------------- Estrutura da app ---------------- */
