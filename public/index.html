@@ -262,6 +262,11 @@
       <div id="withdrawal-availability" class="panel withdrawal-notice"></div>
       <form id="withdrawal-form" class="panel deposit-panel">
         <label class="field-label"><span data-i18n="wd.amount">Valor a levantar (AOA)</span><input name="amount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
+        <div id="withdrawal-fee-box" class="withdrawal-fee-box" aria-live="polite">
+          <div><span>Valor solicitado</span><strong id="wd-fee-gross">0,00 AOA</strong></div>
+          <div><span>Taxa de serviço (1%)</span><strong id="wd-fee-amount">− 0,00 AOA</strong></div>
+          <div class="wd-fee-net"><span>Valor líquido a receber</span><strong id="wd-fee-net">0,00 AOA</strong></div>
+        </div>
         <label class="field-label"><span data-i18n="wd.iban">IBAN angolano (opcional para substituir o guardado)</span><input name="iban" type="text" minlength="25" maxlength="34" placeholder="AO06 0000 0000 0000 0000 0000 1" autocomplete="off" autocapitalize="characters"></label>
         <p id="withdrawal-method-hint" class="fine-print" data-i18n="wd.hint">A MandaJá envia levantamentos para uma conta bancária com IBAN angolano. O pedido fica sujeito à aprovação do administrador; depois é processado pela MandaJá.</p>
         <button class="btn primary wide" type="submit" data-i18n="wd.submit">Pedir levantamento</button>
@@ -380,6 +385,7 @@
       <div class="panel profile-panel">
         <div class="info-row"><span data-i18n="pf.withdrawalDate">Data de levantamento</span><strong id="profile-date">—</strong></div>
         <div class="info-row"><span data-i18n="pf.method">Método</span><strong id="profile-method">—</strong></div>
+        <div class="info-row"><span>IBAN guardado</span><strong id="profile-iban">—</strong></div>
         <div class="info-row"><span data-i18n="pf.totalSaved">Total poupado</span><strong id="profile-total">0 AOA</strong></div>
       </div>
 

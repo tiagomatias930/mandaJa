@@ -168,7 +168,7 @@ function renderWithdrawals(items) {
   if (!body) return;
   const labels = { pending: 'A aguardar aprovação', submitting: 'A confirmar com WiPay', processing: 'A aguardar banco', paid: 'Pago', approved: 'Aprovado', rejected: 'Recusado', failed: 'Verificação manual' };
   body.innerHTML = items.length ? items.map((w) => `<tr>
-    <td><strong>${esc(w.userName)}</strong></td><td>${money(w.amount)} AOA</td><td>${esc(w.ibanMasked || '—')}</td>
+    <td><strong>${esc(w.userName)}</strong></td><td>${money(w.amount)} AOA${w.feeAmount !== undefined ? `<br><small>Taxa 1%: ${money(w.feeAmount)} · Líquido: ${money(w.netAmount)} AOA</small>` : ''}</td><td>${esc(w.ibanMasked || '—')}</td>
     <td><span class="badge ${esc(w.status)}">${labels[w.status] || esc(w.status)}</span>${w.reason ? `<small>${esc(w.reason)}</small>` : ''}${w.lastError ? `<small class="error-text">${esc(w.lastError)}</small>` : ''}</td>
     <td>${esc(dateFmt(w.createdAt))}</td><td>${w.status === 'pending' ? `<button class="btn small success" data-review="${esc(w.id)}" data-decision="approved">Aprovar</button> <button class="btn small danger" data-review="${esc(w.id)}" data-decision="rejected">Negar</button>` : '—'}</td></tr>`).join('')
     : '<tr><td colspan="6" class="hint">Sem pedidos de levantamento.</td></tr>';

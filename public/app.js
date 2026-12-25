@@ -549,6 +549,8 @@ function showApp() {
   withdrawalForm.querySelectorAll('input, button').forEach((element) => { element.disabled = !withdrawalOpen || state.offlineMode; });
   $('#profile-balance').textContent = `${money(balance)} AOA`;
   $('#profile-total').textContent = `${money(balance)} AOA`;
+  const ibanEl = $('#profile-iban');
+  if (ibanEl) ibanEl.textContent = user.withdrawalMethod?.ibanMasked || 'Não definido (adicione em Levantar)';
   $('#profile-deposits').textContent = String(stats.acceptedDeposits);
   $('#pref-inapp').checked = state.me.preferences?.inApp !== false;
   $('#pref-email').checked = state.me.preferences?.email !== false;
@@ -682,7 +684,10 @@ function renderWithdrawals() {
   const list = $('#withdrawals-list');
   if (!list) return;
   const labels = getWithdrawalLabels();
-  list.innerHTML = state.withdrawals.length ? [...state.withdrawals].reverse().map((w) => `<div class="list-item"><div class="list-main"><strong>${money(w.amount)} AOA · ${labels[w.status] || w.status}</strong><small>${esc(dateFmt(w.statusDatetime || w.reviewedAt || w.createdAt))}${w.ibanMasked ? ` · ${esc(w.ibanMasked)}` : ''}${w.reason ? ` · ${esc(w.reason)}` : ''}</small></div></div>`).join('') : '<div class="empty">Ainda não pediu levantamentos.</div>';
+  list.innerHTML = state.withdrawals.length ? [...state.withdrawals].reverse().map((w) => {
+    const feeInfo = w.feeAmount !== undefined ? ` · Taxa 1%: ${money(w.feeAmount)} · Líquido: ${money(w.netAmount)} AOA` : '';
+    return `<div class="list-item"><div class="list-main"><strong>${money(w.amount)} AOA · ${labels[w.status] || w.status}</strong><small>${esc(dateFmt(w.statusDatetime || w.reviewedAt || w.createdAt))}${w.ibanMasked ? ` · ${esc(w.ibanMasked)}` : ''}${feeInfo}${w.reason ? ` · ${esc(w.reason)}` : ''}</small></div></div>`;
+  }).join('') : '<div class="empty">Ainda não pediu levantamentos.</div>';
 }
 
 function itemHtml(deposit) {
@@ -1171,6 +1176,20 @@ function bind() {
       if (btn) btn.disabled = false;
     }
   });
+  const wdAmountInput = $('#withdrawal-form input[name="amount"]');
+  const updateWithdrawalFeeBox = () => {
+    const gross = Math.max(0, Number(parseAmountInput(wdAmountInput?.value || '') || 0));
+    const fee = Math.round(gross * 0.01 * 100) / 100;
+    const net = Math.max(0, Math.round((gross - fee) * 100) / 100);
+    const grossEl = $('#wd-fee-gross');
+    const feeEl = $('#wd-fee-amount');
+    const netEl = $('#wd-fee-net');
+    if (grossEl) grossEl.textContent = `${money(gross)} AOA`;
+    if (feeEl) feeEl.textContent = `− ${money(fee)} AOA`;
+    if (netEl) netEl.textContent = `${money(net)} AOA`;
+  };
+  wdAmountInput?.addEventListener('input', updateWithdrawalFeeBox);
+  updateWithdrawalFeeBox();
   $('#withdrawal-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const body = Object.fromEntries(new FormData(event.currentTarget).entries()); body.amount = parseAmountInput(body.amount);

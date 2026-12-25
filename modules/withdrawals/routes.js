@@ -9,9 +9,20 @@ const {
   availableBalance, hasActiveWithdrawal, withdrawalDateFor, withdrawalAvailable, normalizeAngolaIban, maskIban,
 } = require('../../core/withdrawals');
 
+const WITHDRAWAL_FEE_RATE = 0.01;
+
 function publicWithdrawal(item) {
   const { iban, ...safe } = item;
-  return { ...safe, ibanMasked: item.ibanMasked || maskIban(iban) || null };
+  const gross = Number(safe.amount || 0);
+  const feeAmount = safe.feeAmount !== undefined ? Number(safe.feeAmount) : Number((gross * WITHDRAWAL_FEE_RATE).toFixed(2));
+  const netAmount = safe.netAmount !== undefined ? Number(safe.netAmount) : Number((gross - feeAmount).toFixed(2));
+  return {
+    ...safe,
+    feeRate: safe.feeRate !== undefined ? Number(safe.feeRate) : WITHDRAWAL_FEE_RATE,
+    feeAmount,
+    netAmount,
+    ibanMasked: item.ibanMasked || maskIban(iban) || null,
+  };
 }
 
 module.exports = function registerWithdrawalRoutes(app) {
@@ -44,10 +55,20 @@ module.exports = function registerWithdrawalRoutes(app) {
     if (!iban) throw new HttpError(400, 'Indique um IBAN angolano válido (AO06 seguido de 21 dígitos).', 'INVALID_IBAN');
     if (enteredIban) user.withdrawalIban = iban;
 
+    const grossAmount = Number(amount.toFixed(2));
+    const feeAmount = Number((grossAmount * WITHDRAWAL_FEE_RATE).toFixed(2));
+    const netAmount = Number((grossAmount - feeAmount).toFixed(2));
+    if (netAmount <= 0) {
+      throw new HttpError(400, 'O valor líquido após a taxa de 1% deve ser superior a zero.', 'INVALID_WITHDRAWAL_AMOUNT');
+    }
+
     const item = {
       id: `wd_${crypto.randomBytes(8).toString('hex')}`,
       userId: user.id,
-      amount: Number(amount.toFixed(2)),
+      amount: grossAmount,
+      feeRate: WITHDRAWAL_FEE_RATE,
+      feeAmount,
+      netAmount,
       method: 'WiPay · transferência bancária',
       iban,
       ibanMasked: maskIban(iban),
@@ -138,8 +159,11 @@ module.exports = function registerWithdrawalRoutes(app) {
     store.save();
 
     let result;
+    const cashoutAmount = item.netAmount !== undefined
+      ? Number(item.netAmount)
+      : Number((Number(item.amount) * (1 - WITHDRAWAL_FEE_RATE)).toFixed(2));
     try {
-      result = await wipay.createCashout({ amount: item.amount, referenceId: item.cashoutReference, iban: item.iban });
+      result = await wipay.createCashout({ amount: cashoutAmount, referenceId: item.cashoutReference, iban: item.iban });
     } catch (error) {
       item.lastError = error.message;
       if (error.code === 'WIPAY_CASHOUT_OUTCOME_UNKNOWN') {
@@ -178,7 +202,7 @@ module.exports = function registerWithdrawalRoutes(app) {
       store.save();
       notifications.addNotification(item.userId, {
         title: 'Levantamento enviado para processamento',
-        body: `${Number(item.amount).toLocaleString('pt-PT')} AOA. A WiPay recebeu o pedido; avisaremos quando o banco confirmar o pagamento.`,
+        body: `Pedido de ${Number(item.amount).toLocaleString('pt-PT')} AOA (taxa 1%: ${Number(item.feeAmount || 0).toLocaleString('pt-PT')} AOA · líquido a receber: ${cashoutAmount.toLocaleString('pt-PT')} AOA). Avisaremos quando o banco confirmar.`,
         type: 'withdrawal', data: { withdrawalId: item.id, status: item.status }, url: '/application?screen=withdrawals',
       });
     }

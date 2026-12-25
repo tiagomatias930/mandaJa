@@ -528,6 +528,13 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .picker-day:hover { background: rgba(47, 107, 255, .1); color: var(--blue); }
 .picker-day.today { border-color: rgba(47, 107, 255, .45); color: var(--blue); }
 .picker-day.selected { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 4px 12px rgba(47, 107, 255, .3); }
+.withdrawal-fee-box { display: grid; gap: 8px; padding: 14px 15px; border-radius: 14px; border: 1px solid rgba(47, 107, 255, .18); background: rgba(47, 107, 255, .06); font-size: 13px; }
+.withdrawal-fee-box > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--muted); }
+.withdrawal-fee-box strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.withdrawal-fee-box .wd-fee-net { padding-top: 8px; border-top: 1px dashed rgba(47, 107, 255, .25); font-weight: 700; color: var(--ink); }
+.withdrawal-fee-box .wd-fee-net strong { color: var(--blue); font-size: 14px; }
+:root[data-theme="dark"] .withdrawal-fee-box { background: rgba(47, 107, 255, .12); border-color: rgba(126, 166, 255, .24); }
+:root[data-theme="dark"] .withdrawal-fee-box .wd-fee-net strong { color: #8fb2ff; }
 :root[data-theme="dark"] .picker-trigger { background: #131d30; border-color: var(--line); }
 :root[data-theme="dark"] .picker-sheet { background: var(--card); border-top: 1px solid var(--line); }
 :root[data-theme="dark"] .picker-head button,
