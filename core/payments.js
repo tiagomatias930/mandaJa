@@ -3,7 +3,10 @@
 const store = require('./store');
 const notifications = require('./notifications');
 
-const TERMINAL_REJECTED_STATUSES = new Set(['rejected', 'failed', 'cancelled', 'canceled', 'expired']);
+const TERMINAL_REJECTED_STATUSES = new Set([
+  'rejected', 'failed', 'cancelled', 'canceled', 'expired',
+  'declined', 'refused', 'denied', 'timeout', 'timed_out', 'error', 'aborted', 'reversed',
+]);
 const syncCooldown = new Map();
 
 function applyResult(rawPayload) {
@@ -94,7 +97,7 @@ function applyCashoutResult(payload) {
   return { found: true, duplicate: false, withdrawal };
 }
 
-async function reconcilePendingDeposits(deposits, wipayClient, { limit = 5, cooldownMs = 10_000 } = {}) {
+async function reconcilePendingDeposits(deposits, wipayClient, { limit = 15, cooldownMs = 10_000 } = {}) {
   if (!wipayClient?.isConfigured?.() || typeof wipayClient.getPaymentStatus !== 'function') return 0;
   const now = Date.now();
   const candidates = deposits

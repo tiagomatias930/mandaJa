@@ -145,19 +145,36 @@ async function getPaymentStatus(wipayId) {
     signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok) return null;
-  const data = await response.json().catch(() => null);
+  const raw = await response.json().catch(() => null);
+  const data = raw?.data && typeof raw.data === 'object' ? raw.data : raw;
   if (!data || typeof data !== 'object') return null;
-  const tx = Array.isArray(data.transactions) && data.transactions.length
-    ? data.transactions[data.transactions.length - 1]
+
+  const transactions = Array.isArray(data.transactions) ? data.transactions : [];
+  const latestTx = transactions.length
+    ? [...transactions].sort((a, b) => {
+      const ta = Date.parse(a?.status_datetime || a?.updated_at || a?.created_at || 0) || 0;
+      const tb = Date.parse(b?.status_datetime || b?.updated_at || b?.created_at || 0) || 0;
+      return tb - ta;
+    })[0]
     : null;
+
+  const parentStatus = String(data.status || '').trim().toLowerCase();
+  const txStatus = String(latestTx?.status || '').trim().toLowerCase();
+  const PENDING_STATES = new Set(['', 'pending', 'requested', 'created', 'processing', 'open', 'waiting', 'in_progress']);
+  const resolvedStatus = (!PENDING_STATES.has(parentStatus) ? parentStatus : null)
+    || (!PENDING_STATES.has(txStatus) ? txStatus : null)
+    || parentStatus
+    || txStatus
+    || null;
+
   return {
     id: data.id || wipayId,
-    reference_id: data.reference_id || null,
-    status: data.status || tx?.status || null,
-    amount: data.amount || tx?.amount || null,
-    status_reason: data.status_reason || tx?.status_reason || null,
-    status_datetime: data.status_datetime || tx?.status_datetime || null,
-    processor: data.processor || tx?.processor || null,
+    reference_id: data.reference_id || data.referenceId || latestTx?.reference_id || null,
+    status: resolvedStatus,
+    amount: data.amount || latestTx?.amount || null,
+    status_reason: data.status_reason || latestTx?.status_reason || data.reason || latestTx?.reason || null,
+    status_datetime: data.status_datetime || latestTx?.status_datetime || null,
+    processor: data.processor || latestTx?.processor || null,
   };
 }
 

@@ -566,6 +566,11 @@ function showApp() {
     $('#schedule-save').textContent = pendingTicket ? 'Pedido enviado para análise' : schedule ? 'Pedir alteração do calendário' : 'Guardar calendário';
     $('#schedule-save').disabled = pendingTicket;
     scheduleForm.querySelectorAll('select, input').forEach((field) => { field.disabled = pendingTicket; });
+    const dayTrig = $('#day-picker-trigger');
+    const dateTrig = $('#date-picker-trigger');
+    if (dayTrig) dayTrig.disabled = pendingTicket;
+    if (dateTrig) dateTrig.disabled = pendingTicket;
+    syncSchedulePickerLabels();
     const latestRequest = (state.me.scheduleRequests || []).slice(-1)[0];
     $('#schedule-status').textContent = pendingTicket
       ? 'Tem um pedido de alteração à espera de análise.'
@@ -849,6 +854,131 @@ async function doDeposit() {
 }
 
 /* ---------------- Eventos ---------------- */
+function syncSchedulePickerLabels() {
+  const daySelect = $('#user-deposit-day');
+  const dayLabel = $('#day-picker-label');
+  if (daySelect && dayLabel) {
+    const val = daySelect.value || '1';
+    dayLabel.textContent = `Dia ${val}`;
+  }
+  const dateInput = $('#user-withdrawal-date');
+  const dateLabel = $('#date-picker-label');
+  if (dateInput && dateLabel) {
+    const raw = dateInput.value;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      const [y, m, d] = raw.split('-');
+      dateLabel.textContent = `${d}/${m}/${y}`;
+    } else {
+      dateLabel.textContent = 'Escolher data';
+    }
+  }
+}
+
+function closePicker() {
+  const overlay = $('#picker-overlay');
+  if (overlay) overlay.hidden = true;
+}
+
+function openDayPicker() {
+  const daySelect = $('#user-deposit-day');
+  const overlay = $('#picker-overlay');
+  const body = $('#picker-body');
+  const title = $('#picker-title');
+  if (!daySelect || !overlay || !body || !title || daySelect.disabled) return;
+
+  const selected = Number(daySelect.value || 1);
+  title.textContent = 'Dia mensal do depósito';
+  body.innerHTML = `<div class="picker-grid days-grid">${Array.from({ length: 31 }, (_, i) => {
+    const day = i + 1;
+    return `<button type="button" class="picker-day${day === selected ? ' selected' : ''}" data-pick-day="${day}">${day}</button>`;
+  }).join('')}</div>`;
+  overlay.hidden = false;
+
+  body.querySelectorAll('[data-pick-day]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      daySelect.value = btn.dataset.pickDay;
+      daySelect.dispatchEvent(new Event('change', { bubbles: true }));
+      syncSchedulePickerLabels();
+      closePicker();
+    });
+  });
+}
+
+function openDatePicker() {
+  const dateInput = $('#user-withdrawal-date');
+  const overlay = $('#picker-overlay');
+  const body = $('#picker-body');
+  const title = $('#picker-title');
+  if (!dateInput || !overlay || !body || !title || dateInput.disabled) return;
+
+  const today = new Date();
+  const initial = /^\d{4}-\d{2}-\d{2}$/.test(dateInput.value)
+    ? new Date(`${dateInput.value}T12:00:00`)
+    : today;
+  let viewYear = initial.getFullYear();
+  let viewMonth = initial.getMonth();
+  const selectedIso = dateInput.value || '';
+  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+  const renderCalendar = () => {
+    title.textContent = 'Data de levantamento';
+    const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const blanks = Array.from({ length: firstWeekday }, () => '<span class="picker-cell-empty"></span>').join('');
+    const days = Array.from({ length: daysInMonth }, (_, i) => {
+      const day = i + 1;
+      const iso = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const cls = ['picker-day'];
+      if (iso === todayIso) cls.push('today');
+      if (iso === selectedIso) cls.push('selected');
+      return `<button type="button" class="${cls.join(' ')}" data-pick-date="${iso}">${day}</button>`;
+    }).join('');
+
+    body.innerHTML = `
+      <div class="picker-nav">
+        <button type="button" data-cal-nav="-1" aria-label="Mês anterior">‹</button>
+        <strong>${months[viewMonth]} ${viewYear}</strong>
+        <button type="button" data-cal-nav="1" aria-label="Próximo mês">›</button>
+      </div>
+      <div class="picker-weekdays"><span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span></div>
+      <div class="picker-grid">${blanks}${days}</div>
+    `;
+
+    body.querySelectorAll('[data-cal-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const delta = Number(btn.dataset.calNav);
+        viewMonth += delta;
+        if (viewMonth < 0) { viewMonth = 11; viewYear -= 1; }
+        if (viewMonth > 11) { viewMonth = 0; viewYear += 1; }
+        renderCalendar();
+      });
+    });
+
+    body.querySelectorAll('[data-pick-date]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        dateInput.value = btn.dataset.pickDate;
+        dateInput.dispatchEvent(new Event('change', { bubbles: true }));
+        syncSchedulePickerLabels();
+        closePicker();
+      });
+    });
+  };
+
+  renderCalendar();
+  overlay.hidden = false;
+}
+
+function bindSchedulePickers() {
+  const overlay = $('#picker-overlay');
+  $('#day-picker-trigger')?.addEventListener('click', openDayPicker);
+  $('#date-picker-trigger')?.addEventListener('click', openDatePicker);
+  $('#picker-close')?.addEventListener('click', closePicker);
+  overlay?.addEventListener('click', (event) => {
+    if (event.target === overlay) closePicker();
+  });
+}
+
 function bind() {
   bindAmountInputs();
 
@@ -1132,6 +1262,8 @@ function bind() {
   if (userDaySelect && !userDaySelect.options.length) {
     userDaySelect.innerHTML = Array.from({ length: 31 }, (_, index) => `<option value="${index + 1}">Dia ${index + 1}</option>`).join('');
   }
+  bindSchedulePickers();
+  syncSchedulePickerLabels();
   $('#schedule-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;

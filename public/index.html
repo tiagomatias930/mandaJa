@@ -411,8 +411,22 @@
       <h3 class="group-title" data-i18n="pf.schedule">Calendário</h3>
       <form id="schedule-form" class="panel schedule-panel">
         <p class="fine-print schedule-intro" data-i18n="pf.scheduleIntro">Defina uma vez o seu dia de depósito e a data em que pretende levantar. Para alterar depois, envie um pedido à equipa.</p>
-        <label class="field-label"><span data-i18n="pf.depositDayLabel">Dia mensal do depósito</span><select class="app-select" name="depositDayOfMonth" id="user-deposit-day" required></select></label>
-        <label class="field-label"><span data-i18n="pf.withdrawalDateLabel">Data pretendida para levantamento</span><input type="date" name="withdrawalDate" required></label>
+        <label class="field-label">
+          <span data-i18n="pf.depositDayLabel">Dia mensal do depósito</span>
+          <select class="app-select picker-native" name="depositDayOfMonth" id="user-deposit-day" required tabindex="-1" aria-hidden="true"></select>
+          <button type="button" id="day-picker-trigger" class="picker-trigger" aria-haspopup="dialog">
+            <span id="day-picker-label">Dia 1</span>
+            <svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg>
+          </button>
+        </label>
+        <label class="field-label">
+          <span data-i18n="pf.withdrawalDateLabel">Data pretendida para levantamento</span>
+          <input type="date" name="withdrawalDate" id="user-withdrawal-date" class="picker-native" required tabindex="-1" aria-hidden="true">
+          <button type="button" id="date-picker-trigger" class="picker-trigger" aria-haspopup="dialog">
+            <span id="date-picker-label">Escolher data</span>
+            <svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg>
+          </button>
+        </label>
         <button class="btn secondary wide" type="submit" id="schedule-save" data-i18n="pf.saveSchedule">Guardar calendário</button>
         <p id="schedule-status" class="fine-print" aria-live="polite"></p>
       </form>
@@ -452,6 +466,16 @@
     <div class="modal-head"><strong id="modal-title">—</strong><button type="button" id="modal-close" aria-label="Fechar" data-i18n-aria-label="modal.close"><svg class="ic"><use href="#i-close"/></svg></button></div>
     <form id="modal-form"></form>
     <div id="modal-error" class="form-error" hidden></div>
+  </div>
+</div>
+
+<div id="picker-overlay" class="picker-overlay" hidden>
+  <div class="picker-sheet" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+    <div class="picker-head">
+      <strong id="picker-title">—</strong>
+      <button type="button" id="picker-close" aria-label="Fechar"><svg class="ic"><use href="#i-close"/></svg></button>
+    </div>
+    <div id="picker-body"></div>
   </div>
 </div>
 

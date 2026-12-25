@@ -455,6 +455,85 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   font-size: 12px;
   line-height: 1.45;
 }
+
+/* Custom Calendar & Day Picker (Perfil → Calendário) */
+.picker-native { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; overflow: hidden !important; }
+.picker-trigger {
+  width: 100%;
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 15px;
+  border: 1.5px solid #dfe7f5;
+  border-radius: 14px;
+  background: #f9fbff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.picker-trigger .ic { width: 18px; height: 18px; color: var(--blue); flex: none; }
+.picker-trigger:hover:not(:disabled) { border-color: var(--blue); background: #fff; }
+.picker-trigger:focus-visible { outline: 0; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(47, 107, 255, .14); }
+.picker-trigger:disabled { opacity: .6; cursor: not-allowed; }
+.picker-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: end center;
+  background: rgba(16, 28, 60, .48);
+  backdrop-filter: blur(3px);
+}
+.picker-overlay[hidden] { display: none; }
+.picker-sheet {
+  width: 100%;
+  max-width: 460px;
+  background: var(--card, #fff);
+  color: var(--ink);
+  border-radius: 24px 24px 0 0;
+  padding: 20px 20px 26px;
+  box-shadow: 0 -12px 36px rgba(15, 23, 42, .18);
+  animation: slideUp .18s ease;
+}
+.picker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.picker-head strong { font-size: 16px; font-weight: 800; }
+.picker-head button { border: 0; background: #f2f6fd; color: #5c6782; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; cursor: pointer; }
+.picker-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 10px; }
+.picker-nav strong { font-size: 14px; font-weight: 700; text-transform: capitalize; }
+.picker-nav button { border: 1px solid var(--line); background: #f9fbff; color: var(--ink); width: 36px; height: 36px; border-radius: 11px; font-size: 18px; line-height: 1; display: grid; place-items: center; cursor: pointer; }
+.picker-nav button:hover { border-color: var(--blue); color: var(--blue); }
+.picker-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 6px; text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); }
+.picker-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.picker-grid.days-grid { gap: 8px; }
+.picker-cell-empty { height: 42px; }
+.picker-day {
+  height: 42px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color .14s ease, color .14s ease, border-color .14s ease;
+}
+.picker-day:hover { background: rgba(47, 107, 255, .1); color: var(--blue); }
+.picker-day.today { border-color: rgba(47, 107, 255, .45); color: var(--blue); }
+.picker-day.selected { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 4px 12px rgba(47, 107, 255, .3); }
+:root[data-theme="dark"] .picker-trigger { background: #131d30; border-color: var(--line); }
+:root[data-theme="dark"] .picker-sheet { background: var(--card); border-top: 1px solid var(--line); }
+:root[data-theme="dark"] .picker-head button,
+:root[data-theme="dark"] .picker-nav button { background: #131d30; border-color: var(--line); color: var(--ink); }
+:root[data-theme="dark"] .picker-day:hover { background: rgba(126, 166, 255, .14); color: #9fc0ff; }
+:root[data-theme="dark"] .picker-day.selected { background: var(--blue); color: #fff; }
 .profile-row { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; text-align: left; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .profile-row:last-child { border-bottom: 0; }
 button.profile-row:hover { background: #fbfcff; }
