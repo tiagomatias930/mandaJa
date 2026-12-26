@@ -13,10 +13,12 @@
     "test": "node scripts/smoke-test.js && node scripts/notification-test.js"
   },
   "dependencies": {
+    "lucide-react": "^1.96.0",
     "next": "^16.5.2",
     "postgres": "^3.4.9",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
     "web-push": "^3.6.7"
   },
   "license": "MIT",
