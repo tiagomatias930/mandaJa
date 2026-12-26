@@ -19,7 +19,6 @@ import {
   Filter,
   LayoutGrid,
   Lock,
-  LogOut,
   Pencil,
   PieChart as PieChartIcon,
   PiggyBank,
@@ -585,7 +584,7 @@ export default function OrcamentoApp() {
         </div>
 
         <a href="/application" className="orc-nav-btn" title="Voltar à carteira MandaJá">
-          <LogOut size={19} />
+          <Wallet size={19} strokeWidth={1.9} />
           {expanded ? <span>Carteira</span> : null}
         </a>
       </aside>
@@ -1378,6 +1377,10 @@ export default function OrcamentoApp() {
             <span>{label}</span>
           </button>
         ))}
+        <a href="/application" aria-label="Voltar à carteira">
+          <Wallet size={16} />
+          <span>Carteira</span>
+        </a>
       </nav>
 
       {/* Modals */}

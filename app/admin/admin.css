@@ -1,0 +1,274 @@
+/* MandaJá Admin — Extends orcamento.css design system */
+
+.adm-login-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at 82% -10%, rgba(75, 63, 245, 0.14), transparent 45%), var(--orc-canvas);
+}
+
+.adm-login-card {
+  width: 100%;
+  max-width: 430px;
+  background: #ffffff;
+  border-radius: 26px;
+  padding: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
+}
+
+.adm-login-card h1 {
+  margin: 24px 0 6px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.adm-login-card > p {
+  margin: 0 0 22px;
+  font-size: 13.5px;
+  color: var(--orc-muted);
+}
+
+.adm-sidebar-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  align-items: center;
+}
+
+.orc-sidebar.expanded .adm-sidebar-foot {
+  align-items: stretch;
+}
+
+.adm-nav-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--orc-indigo);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+}
+
+.orc-sidebar.expanded .adm-nav-badge {
+  position: static;
+  margin-left: auto;
+  border: 0;
+}
+
+.orc-nav-btn {
+  position: relative;
+}
+
+.adm-mini-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-mini-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #edf1f7;
+}
+
+.adm-mini-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.adm-mini-item strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--orc-ink);
+}
+
+.adm-mini-item small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--orc-muted);
+}
+
+.adm-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #edf1f7;
+  font-size: 13px;
+}
+
+.adm-info-row span {
+  color: var(--orc-ink-2);
+}
+
+.adm-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.adm-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, opacity 0.12s ease, filter 0.12s ease;
+}
+
+.adm-pill-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(0.96);
+}
+
+.adm-pill-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.adm-pill-btn.mint {
+  background: var(--orc-mint-bg);
+  color: var(--orc-mint-ink);
+}
+
+.adm-pill-btn.coral {
+  background: var(--orc-coral-bg);
+  color: var(--orc-coral-ink);
+}
+
+.adm-pill-btn.amber {
+  background: var(--orc-amber-bg);
+  color: var(--orc-amber-ink);
+}
+
+.adm-pill-btn.blue {
+  background: var(--orc-blue-bg);
+  color: var(--orc-blue-ink);
+}
+
+.adm-pill-btn.gray {
+  background: #f1f4f9;
+  color: var(--orc-ink-2);
+}
+
+.adm-toggle-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: #f8fafe;
+  border: 1px solid var(--orc-line);
+  border-radius: 18px;
+  padding: 16px;
+}
+
+.adm-toggle-card strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--orc-ink);
+}
+
+.adm-toggle-card small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--orc-ink-2);
+  line-height: 1.4;
+}
+
+.adm-textarea {
+  width: 100%;
+  background: var(--orc-input);
+  border: 1px solid var(--orc-line);
+  border-radius: 14px;
+  padding: 11px 14px;
+  font-size: 13.5px;
+  font-family: inherit;
+  color: var(--orc-ink);
+  outline: none;
+  resize: vertical;
+  line-height: 1.5;
+  transition: all 0.15s ease;
+}
+
+.adm-textarea:focus {
+  background: #ffffff;
+  border-color: var(--orc-indigo);
+  box-shadow: 0 0 0 4px rgba(75, 63, 245, 0.11);
+}
+
+.adm-log-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #f8fafe;
+  border: 1px solid var(--orc-line);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+
+.adm-log-item strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--orc-ink);
+}
+
+.adm-log-item small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--orc-muted);
+}
+
+.adm-empty {
+  text-align: center;
+  color: var(--orc-muted);
+  font-size: 13px;
+  padding: 28px 16px;
+}
+
+.adm-mobile-nav-scroll {
+  overflow-x: auto;
+  justify-content: flex-start !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+.adm-mobile-nav-scroll button,
+.adm-mobile-nav-scroll a {
+  flex: 0 0 auto !important;
+  min-width: 66px !important;
+  padding: 7px 8px !important;
+}
+
+@media (max-width: 720px) {
+  .adm-login-card {
+    padding: 24px 20px;
+  }
+}
