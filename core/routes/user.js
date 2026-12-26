@@ -131,12 +131,14 @@ module.exports = function registerUserRoutes(app) {
     const budgetRef = ctx.body.budgetRef ? String(ctx.body.budgetRef).trim().slice(0, 80) : null;
     const budgetSource = ctx.body.source === 'orcamento' ? 'orcamento' : null;
     const rawReturnUrl = ctx.body.budgetReturnUrl ? String(ctx.body.budgetReturnUrl).trim() : '';
+    const publicUrl = config.resolvePublicUrl(ctx.req);
     let safeReturnBase = null;
-    if (rawReturnUrl && /^https?:\/\//i.test(rawReturnUrl)) {
+    if (rawReturnUrl && /^\/orcamento(\/|\?|$)/.test(rawReturnUrl)) {
+      safeReturnBase = `${publicUrl}${rawReturnUrl}`;
+    } else if (rawReturnUrl && /^https?:\/\//i.test(rawReturnUrl)) {
       safeReturnBase = rawReturnUrl;
     }
 
-    const publicUrl = config.resolvePublicUrl(ctx.req);
     const buildReturnUrl = (status) => {
       if (safeReturnBase) {
         const u = new URL(safeReturnBase);

@@ -1198,8 +1198,7 @@ function bind() {
   });
   $$('[data-go]').forEach((el) => el.addEventListener('click', () => go(el.dataset.go)));
   $('#open-budget-btn')?.addEventListener('click', () => {
-    const targetUrl = state.me?.budgetAppUrl || 'http://localhost:3001';
-    window.location.href = targetUrl;
+    window.location.href = '/orcamento';
   });
   $$('.amount-chips button').forEach((btn) => btn.addEventListener('click', () => {
     $('#amount-input').value = formatAmountInput(btn.dataset.amount);

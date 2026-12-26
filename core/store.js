@@ -31,7 +31,7 @@ function defaultReminder() {
 
 function initialState() {
   return {
-    users: [], deposits: [], goals: [], withdrawals: [], pushSubscriptions: [], notifications: [], notificationLog: [],
+    users: [], deposits: [], goals: [], withdrawals: [], budgets: [], budgetEntries: [], budgetDepositIntents: [], pushSubscriptions: [], notifications: [], notificationLog: [],
     settings: {
       depositDayOfMonth: 1,
       withdrawalDate: endOfThisMonth(),
@@ -54,14 +54,14 @@ function normalizeState(input) {
   next.settings.reminder.dayOfMonth = next.settings.depositDayOfMonth;
   next.settings.withdrawalAvailabilityNoticeSentFor = next.settings.withdrawalAvailabilityNoticeSentFor || null;
   next.meta = { ...defaults.meta, ...(input?.meta || {}), version: 3 };
-  for (const key of ['users', 'deposits', 'goals', 'withdrawals', 'pushSubscriptions', 'notifications', 'notificationLog']) {
+  for (const key of ['users', 'deposits', 'goals', 'withdrawals', 'budgets', 'budgetEntries', 'budgetDepositIntents', 'pushSubscriptions', 'notifications', 'notificationLog']) {
     if (!Array.isArray(next[key])) next[key] = [];
   }
   const demoUserIds = new Set(next.users.filter((user) => String(user.id || '').startsWith('usr_demo_')).map((user) => user.id));
   next.users = next.users.filter((user) => !demoUserIds.has(user.id));
   next.deposits = next.deposits.filter((item) => !demoUserIds.has(item.userId) &&
     !String(item.id || '').startsWith('dep_demo_') && !String(item.referenceId || '').startsWith('MDJ-DEMO-'));
-  for (const key of ['goals', 'withdrawals', 'pushSubscriptions']) {
+  for (const key of ['goals', 'withdrawals', 'budgets', 'budgetEntries', 'budgetDepositIntents', 'pushSubscriptions']) {
     next[key] = next[key].filter((item) => !demoUserIds.has(item.userId));
   }
   next.notifications = next.notifications.filter((item) => !demoUserIds.has(item.userId) &&
@@ -126,11 +126,14 @@ function createSqlClient() {
 async function readRemoteState(tx) {
   const metaRows = await tx`select data from public.app_meta where id = 1`;
   if (!metaRows.length) return initialState();
-  const [users, deposits, goals, withdrawals, pushSubscriptions, notifications, notificationLog, settings] = await Promise.all([
+  const [users, deposits, goals, withdrawals, budgets, budgetEntries, budgetDepositIntents, pushSubscriptions, notifications, notificationLog, settings] = await Promise.all([
     tx`select data from public.app_users order by id`,
     tx`select data from public.deposits order by id`,
     tx`select data from public.goals order by id`,
     tx`select data from public.withdrawals order by id`,
+    tx`select data from public.budgets order by id`,
+    tx`select data from public.budget_entries order by created_at desc, id`,
+    tx`select data from public.budget_deposit_intents order by created_at desc, id`,
     tx`select data from public.push_subscriptions order by id`,
     tx`select data from public.notifications order by created_at, id`,
     tx`select data from public.notification_log order by created_at desc, id`,
@@ -141,6 +144,9 @@ async function readRemoteState(tx) {
     deposits: deposits.map((row) => row.data),
     goals: goals.map((row) => row.data),
     withdrawals: withdrawals.map((row) => row.data),
+    budgets: budgets.map((row) => row.data),
+    budgetEntries: budgetEntries.map((row) => row.data),
+    budgetDepositIntents: budgetDepositIntents.map((row) => row.data),
     pushSubscriptions: pushSubscriptions.map((row) => row.data),
     notifications: notifications.map((row) => row.data),
     notificationLog: notificationLog.map((row) => row.data),
@@ -151,6 +157,9 @@ async function readRemoteState(tx) {
 
 async function persistRemoteState(tx, snapshot) {
   await tx`delete from public.notifications`;
+  await tx`delete from public.budget_deposit_intents`;
+  await tx`delete from public.budget_entries`;
+  await tx`delete from public.budgets`;
   await tx`delete from public.deposits`;
   await tx`delete from public.withdrawals`;
   await tx`delete from public.goals`;
@@ -165,6 +174,15 @@ async function persistRemoteState(tx, snapshot) {
   }
   for (const goal of snapshot.goals) {
     await tx`insert into public.goals (id, user_id, data) values (${goal.id}, ${goal.userId}, ${tx.json(goal)})`;
+  }
+  for (const env of snapshot.budgets) {
+    await tx`insert into public.budgets (id, user_id, data) values (${env.id}, ${env.userId}, ${tx.json(env)})`;
+  }
+  for (const entry of snapshot.budgetEntries) {
+    await tx`insert into public.budget_entries (id, user_id, created_at, data) values (${entry.id}, ${entry.userId}, ${entry.createdAt}, ${tx.json(entry)})`;
+  }
+  for (const intent of snapshot.budgetDepositIntents) {
+    await tx`insert into public.budget_deposit_intents (id, user_id, budget_ref, mandaja_reference_id, status, created_at, data) values (${intent.id}, ${intent.userId}, ${intent.budgetRef}, ${intent.mandaJaReferenceId || null}, ${intent.status}, ${intent.createdAt}, ${tx.json(intent)})`;
   }
   for (const deposit of snapshot.deposits) {
     await tx`insert into public.deposits (id, user_id, reference_id, wipay_id, status, data) values (${deposit.id}, ${deposit.userId}, ${deposit.referenceId}, ${deposit.wipayId || null}, ${deposit.status}, ${tx.json(deposit)})`;
@@ -212,6 +230,9 @@ async function databaseHealth() {
     to_regclass('public.deposits') as deposits,
     to_regclass('public.goals') as goals,
     to_regclass('public.withdrawals') as withdrawals,
+    to_regclass('public.budgets') as budgets,
+    to_regclass('public.budget_entries') as budget_entries,
+    to_regclass('public.budget_deposit_intents') as budget_deposit_intents,
     to_regclass('public.notifications') as notifications,
     to_regclass('public.push_subscriptions') as push_subscriptions,
     to_regclass('public.notification_log') as notification_log`;

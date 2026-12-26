@@ -14,6 +14,17 @@ PWA de carteira digital para depósitos mensais de poupança em **kwanza (AOA)**
 - Instalável no telemóvel (`manifest.webmanifest` + service worker), com interface offline e último estado sincronizado disponível em modo de leitura.
 - Os valores monetários aceitam separador de milhares (por exemplo, `1.000,00 AOA`).
 
+### Meu Orçamento (Módulo em `/orcamento`)
+- Acedido através do atalho **Meu Orçamento** na Home da carteira (`/application`).
+- **Acesso exclusivo para contas verificadas**: apenas utilizadores autenticados e com e-mail verificado (`emailVerified !== false`) acedem ao painel e às APIs `/api/me/budgets/*`.
+- **Isolamento estrito entre utilizadores**: cada consulta e alteração é validada por `userId === user.id` a partir do token `mandaja_session`. Nenhum utilizador pode aceder ao painel orçamental de outro utilizador.
+- **Resumo**: saldo livre para gastar (descontando despesas e micro-sobras), total gasto, renda considerada, saldo intocável (carteira MandaJá), gráfico de barras diário, distribuição por categoria e registo rápido.
+- **Envelopes**: gestão de limites mensais por categoria (`fixed`, `cap`, `family_aid`, `personal`, `savings`) com alertas automáticos em `80%` e `100%` e modelos prontos (*Só as minhas contas*, *Ajudo familiares*, *Sustento mais de uma casa*).
+- **Poupar (ligado ao depósito real MandaJá)**: ajuste de percentagem (`1%–20%`), arredondamento virtual (micro-sobras), projeção 50/50 (Poupança Constante / Emergência) e botão **Depositar no MandaJá** que abre o pagamento WiPay já pré-preenchido com o valor calculado. Após confirmação, o pagamento reflete automaticamente na carteira e no painel orçamental.
+- **Escudo Anti-Impulso**: lista **A Receber** (só conta após confirmação) e **Pausa de Reflexão de 24h** para pedidos da Poupança Constante com contagem decrescente em tempo real.
+
+Veja o guia completo em [docs/MANDAJA_E_PAINEL_ORCAMENTAL.docx](./docs/MANDAJA_E_PAINEL_ORCAMENTAL.docx) (também disponível em [Markdown](./docs/MANDAJA_E_PAINEL_ORCAMENTAL.md)).
+
 ### Painel administrativo (web em `/admin/`)
 - KPIs: total poupado, depósitos confirmados/pendentes/recusados, utilizadores activos/bloqueados, taxa de conversão e volume do mês.
 - Definir a **data de levantamento**, apresentada a todos os utilizadores. Os pagamentos de levantamento são enviados pela WiPay para IBAN angolano.
@@ -41,6 +52,7 @@ npm start          # produção em http://localhost:3000 (após build)
 ```
 
 - App (PWA): <http://localhost:3000/>
+- Meu Orçamento: <http://localhost:3000/orcamento>
 - Admin: <http://localhost:3000/admin/>
 
 No primeiro arranque é criada a conta administrativa definida no `.env`:
@@ -114,9 +126,10 @@ Um pedido real só aparece como pago depois do callback final da WiPay; uma resp
 ## Estrutura
 
 ```
-app/                      rotas Next.js e interface legal
+app/                      rotas Next.js, /application, /orcamento e interface legal
 core/                     autenticação, persistência, WiPay, notificações e API interna
-modules/                  metas, levantamentos e subscrições push
+modules/                  orçamento (/orcamento), metas, levantamentos e subscrições push
+docs/                     documentação funcional e técnica
 public/                   PWA, service worker, estilos e ícones
 admin/                    painel administrativo web
 next-server.js            servidor Next.js com encaminhamento para a API privada

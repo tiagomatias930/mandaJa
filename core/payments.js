@@ -4,32 +4,68 @@ const store = require('./store');
 const config = require('./config');
 const notifications = require('./notifications');
 
-function notifyBudgetApp(deposit, status) {
+function applyBudgetDepositResult(deposit, status) {
   if (!deposit?.budgetRef) return;
-  let targetBase = config.budget.appUrl;
-  if (deposit.budgetReturnUrl) {
-    try {
-      targetBase = new URL(deposit.budgetReturnUrl).origin;
-    } catch {
-      targetBase = config.budget.appUrl;
+  store.state.budgetDepositIntents ||= [];
+  const intent = store.state.budgetDepositIntents.find(
+    (item) => item.budgetRef === deposit.budgetRef && item.userId === deposit.userId,
+  );
+  if (!intent) return;
+  if (intent.status === 'accepted' || intent.status === 'rejected') {
+    if (deposit.referenceId && !intent.mandaJaReferenceId) {
+      intent.mandaJaReferenceId = deposit.referenceId;
+    }
+    return;
+  }
+
+  const confirmedAmount = Number(deposit.amount || intent.amount || 0);
+  intent.status = status;
+  intent.amount = confirmedAmount;
+  intent.mandaJaReferenceId = deposit.referenceId || intent.mandaJaReferenceId || null;
+  intent.confirmedAt = new Date().toISOString();
+
+  if (status === 'accepted') {
+    const user = store.state.users.find((u) => u.id === deposit.userId);
+    if (user) {
+      const profile = user.budgetProfile && typeof user.budgetProfile === 'object' ? user.budgetProfile : {};
+      const micro = profile.microSavings && typeof profile.microSavings === 'object' ? profile.microSavings : {};
+      const deducted = intent.source === 'micro_savings'
+        ? Math.min(Number(micro.virtualBalance || 0), confirmedAmount)
+        : 0;
+      user.budgetProfile = {
+        ...profile,
+        microSavings: {
+          ...micro,
+          virtualBalance: Math.max(0, Math.round((Number(micro.virtualBalance || 0) - deducted) * 100) / 100),
+          totalConverted: Math.round((Number(micro.totalConverted || 0) + confirmedAmount) * 100) / 100,
+          updatedAt: new Date().toISOString(),
+        },
+      };
+
+      store.state.budgets ||= [];
+      store.state.budgetEntries ||= [];
+      const savingsEnv = store.state.budgets.find(
+        (env) => env.userId === user.id && env.type === 'savings' && env.status !== 'archived',
+      );
+      if (savingsEnv) {
+        store.state.budgetEntries.push({
+          id: `bgt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+          userId: user.id,
+          direction: 'expense',
+          envelopeId: savingsEnv.id,
+          amount: confirmedAmount,
+          roundUpAmount: 0,
+          month: intent.month || new Date().toISOString().slice(0, 7),
+          note: `Poupança confirmada via MandaJá (${deposit.referenceId || intent.budgetRef})`,
+          createdAt: new Date().toISOString(),
+        });
+      }
     }
   }
-  const url = `${targetBase.replace(/\/+$/, '')}/api/integrations/mandaja/deposit-callback`;
-  fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-mandaja-secret': config.budget.secret,
-    },
-    body: JSON.stringify({
-      budgetRef: deposit.budgetRef,
-      referenceId: deposit.referenceId,
-      amount: Number(deposit.amount || 0),
-      status,
-    }),
-  }).catch((err) => {
-    console.warn('[budget-callback] falha ao notificar MandaJa-Orcamento', deposit.budgetRef, err?.message || err);
-  });
+}
+
+function notifyBudgetApp(deposit, status) {
+  applyBudgetDepositResult(deposit, status);
 }
 
 const TERMINAL_REJECTED_STATUSES = new Set([
