@@ -12,7 +12,7 @@ export default function LegacyApp({ markup }) {
 
     const loadApp = () => {
       const script = document.createElement('script');
-      script.src = '/app.js';
+      script.src = '/app.js?v=19';
       script.async = false;
       document.body.appendChild(script);
     };
