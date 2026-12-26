@@ -1,12 +1,6 @@
-import { Plus_Jakarta_Sans } from 'next/font/google';
-import '../orcamento/orcamento.css';
-import WalletApp from './WalletApp';
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-jakarta',
-});
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import LegacyApp from '../legacy-app';
 
 export const metadata = {
   title: 'MandaJá — Carteira Digital',
@@ -14,9 +8,8 @@ export const metadata = {
 };
 
 export default function ApplicationPage() {
-  return (
-    <div className={`orc-root ${jakarta.variable}`}>
-      <WalletApp />
-    </div>
-  );
+  const html = readFileSync(join(process.cwd(), 'public', 'index.html'), 'utf8');
+  const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] || '';
+  const markup = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  return <LegacyApp markup={markup} />;
 }
