@@ -608,7 +608,7 @@ export default function OrcamentoApp() {
           </div>
 
           <div className="orc-topbar-right">
-            <a href="/application" className="orc-btn-soft">
+            <a href="/application" className="orc-btn-soft orc-hide-mobile">
               <Wallet size={15} />
               Carteira
             </a>
@@ -1168,7 +1168,7 @@ export default function OrcamentoApp() {
                     <input type="range" min={1} max={20} step={0.5} value={savingsRate} onChange={(e) => setSavingsRate(Number(e.target.value))} className="orc-slider" />
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
+                  <div className="orc-grid-3">
                     <label className="orc-field">
                       <span>Arredondar para</span>
                       <select className="orc-select" value={roundingUnit} onChange={(e) => setRoundingUnit(Number(e.target.value))}>

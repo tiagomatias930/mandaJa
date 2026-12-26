@@ -571,7 +571,7 @@ export default function WalletApp() {
             <span className="orc-date-link">{user.email}</span>
           </div>
           <div className="orc-topbar-right">
-            <Link href="/orcamento" className="orc-btn-indigo">
+            <Link href="/orcamento" className="orc-btn-indigo orc-hide-mobile">
               <LayoutGrid size={15} /> Meu Orçamento
             </Link>
             <button type="button" className="orc-icon-circle" onClick={loadAll} aria-label="Atualizar">
