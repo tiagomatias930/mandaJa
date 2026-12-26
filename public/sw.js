@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'mandaja-v19';
+const CACHE = 'mandaja-v20';
 const SHELL = [
   '/application', '/index.html', '/styles.css', '/i18n.js', '/app.js',
   '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/logo.png',
