@@ -223,6 +223,7 @@
         <button data-go="profile"><span class="q-icon"><svg class="ic"><use href="#i-user"/></svg></span><span data-i18n="home.actionProfile">Perfil</span></button>
       <button data-go="goals"><span class="q-icon"><svg class="ic"><use href="#i-chart"/></svg></span><span data-i18n="home.actionGoals">Metas</span></button>
         <button data-go="withdrawals"><span class="q-icon"><svg class="ic"><use href="#i-wallet"/></svg></span><span data-i18n="home.actionWithdraw">Levantar</span></button>
+        <button type="button" id="open-budget-btn"><span class="q-icon"><svg class="ic"><use href="#i-calendar"/></svg></span><span>Meu Orçamento</span></button>
       </div>
 
       <div class="countdown-card">
@@ -315,6 +316,10 @@
       </div>
 
       <div class="panel deposit-panel">
+        <div id="budget-deposit-banner" class="budget-origin-banner" hidden style="padding:12px 14px;border-radius:14px;background:rgba(75,63,245,.08);border:1px solid rgba(75,63,245,.22);color:#2d25a8;font-size:13px;line-height:1.45;margin-bottom:6px;">
+          <strong>Depósito vindo do Meu Orçamento</strong><br>
+          <span id="budget-deposit-meta">Valor calculado automaticamente.</span>
+        </div>
         <label class="field-label" for="amount-input" data-i18n="dep.amount">Valor a depositar</label>
         <div class="amount-box">
           <input id="amount-input" type="text" inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands>

@@ -845,9 +845,22 @@ async function doDeposit() {
   btn.disabled = true;
   loading(true);
   try {
-    const result = await api('/api/deposits', { method: 'POST', body: { amount, goalId: $('#deposit-goal')?.value || undefined } });
+    const budgetContext = state.budgetDeposit || null;
+    const result = await api('/api/deposits', {
+      method: 'POST',
+      body: {
+        amount,
+        goalId: $('#deposit-goal')?.value || undefined,
+        budgetRef: budgetContext?.budgetRef || undefined,
+        source: budgetContext?.source || undefined,
+        budgetReturnUrl: budgetContext?.returnUrl || undefined,
+      },
+    });
     toast(window.MandaJaI18n?.t('toast.openingPayment', 'A abrir o pagamento seguro da MandaJá…') || 'A abrir o pagamento seguro da MandaJá…', 'ok');
     input.value = '';
+    state.budgetDeposit = null;
+    const banner = $('#budget-deposit-banner');
+    if (banner) banner.hidden = true;
     $$('.amount-chips button').forEach((b) => b.classList.remove('active'));
     window.location.href = result.checkoutUrl;
   } catch (error) {
@@ -1184,6 +1197,10 @@ function bind() {
     }
   });
   $$('[data-go]').forEach((el) => el.addEventListener('click', () => go(el.dataset.go)));
+  $('#open-budget-btn')?.addEventListener('click', () => {
+    const targetUrl = state.me?.budgetAppUrl || 'http://localhost:3001';
+    window.location.href = targetUrl;
+  });
   $$('.amount-chips button').forEach((btn) => btn.addEventListener('click', () => {
     $('#amount-input').value = formatAmountInput(btn.dataset.amount);
     $$('.amount-chips button').forEach((b) => b.classList.toggle('active', b === btn));
@@ -1409,6 +1426,33 @@ const params = new URLSearchParams(location.search);
 const screenParam = params.get('screen');
 if (['home', 'deposit', 'statement', 'profile', 'goals', 'withdrawals', 'support'].includes(screenParam)) {
   state.deepLinkScreen = screenParam;
+}
+const budgetRefParam = params.get('budgetRef');
+const budgetSourceParam = params.get('source');
+const budgetAmountParam = params.get('amount');
+const budgetReturnUrlParam = params.get('returnUrl');
+if (screenParam === 'deposit' && budgetSourceParam === 'orcamento' && budgetAmountParam) {
+  const numericAmount = Number(budgetAmountParam);
+  if (Number.isFinite(numericAmount) && numericAmount > 0) {
+    state.budgetDeposit = {
+      source: 'orcamento',
+      budgetRef: budgetRefParam || '',
+      returnUrl: budgetReturnUrlParam || '',
+      amount: numericAmount,
+    };
+    const amountInput = $('#amount-input');
+    if (amountInput) {
+      amountInput.value = formatAmountInput(numericAmount);
+    }
+    const banner = $('#budget-deposit-banner');
+    const meta = $('#budget-deposit-meta');
+    if (banner) banner.hidden = false;
+    if (meta) {
+      meta.textContent = budgetRefParam
+        ? `Referência ${budgetRefParam} · Clique em "Continuar para pagamento" para concluir.`
+        : 'Valor pré-preenchido a partir da sua poupança no Orçamento.';
+    }
+  }
 }
 const depositResult = params.get('deposit');
 if (depositResult === 'success') {

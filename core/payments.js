@@ -1,7 +1,36 @@
 'use strict';
 
 const store = require('./store');
+const config = require('./config');
 const notifications = require('./notifications');
+
+function notifyBudgetApp(deposit, status) {
+  if (!deposit?.budgetRef) return;
+  let targetBase = config.budget.appUrl;
+  if (deposit.budgetReturnUrl) {
+    try {
+      targetBase = new URL(deposit.budgetReturnUrl).origin;
+    } catch {
+      targetBase = config.budget.appUrl;
+    }
+  }
+  const url = `${targetBase.replace(/\/+$/, '')}/api/integrations/mandaja/deposit-callback`;
+  fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-mandaja-secret': config.budget.secret,
+    },
+    body: JSON.stringify({
+      budgetRef: deposit.budgetRef,
+      referenceId: deposit.referenceId,
+      amount: Number(deposit.amount || 0),
+      status,
+    }),
+  }).catch((err) => {
+    console.warn('[budget-callback] falha ao notificar MandaJa-Orcamento', deposit.budgetRef, err?.message || err);
+  });
+}
 
 const TERMINAL_REJECTED_STATUSES = new Set([
   'rejected', 'failed', 'cancelled', 'canceled', 'expired',
@@ -56,8 +85,12 @@ function applyResult(rawPayload) {
       ? `${amount} AOA foram creditados na sua poupança.`
       : 'O seu pagamento não foi concluído. Pode tentar novamente.',
     type: status === 'accepted' ? 'deposit' : 'alert',
-    data: { referenceId: deposit.referenceId },
+    data: { referenceId: deposit.referenceId, budgetRef: deposit.budgetRef || undefined },
   });
+
+  if (deposit.budgetRef) {
+    notifyBudgetApp(deposit, status);
+  }
 
   return { found: true, duplicate: false, deposit };
 }

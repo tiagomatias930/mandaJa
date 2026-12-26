@@ -64,4 +64,8 @@ module.exports = {
     privateKey: process.env.VAPID_PRIVATE_KEY || '',
     subject: process.env.VAPID_SUBJECT || 'mailto:suporte@mandaja.ao',
   },
+  budget: {
+    appUrl: (process.env.BUDGET_APP_URL || process.env.NEXT_PUBLIC_BUDGET_APP_URL || 'http://localhost:3001').replace(/\/+$/, ''),
+    secret: process.env.MANDAJA_INTEGRATION_SECRET || 'mandaja-dev-integration-secret',
+  },
 };

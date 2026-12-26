@@ -40,6 +40,7 @@ module.exports = function registerUserRoutes(app) {
         user: publicUser(ctx.user),
         balance,
         currency: 'AOA',
+        budgetAppUrl: config.budget.appUrl,
         preferences: { ...(ctx.user.preferences || { email: true, inApp: true }) },
         schedule: ctx.user.schedule || null,
         scheduleRequests: ctx.user.scheduleRequests || [],
@@ -127,14 +128,32 @@ module.exports = function registerUserRoutes(app) {
       throw new HttpError(400, 'Meta de poupança inválida ou pausada.', 'INVALID_GOAL');
     }
     const referenceId = `MDJ-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const budgetRef = ctx.body.budgetRef ? String(ctx.body.budgetRef).trim().slice(0, 80) : null;
+    const budgetSource = ctx.body.source === 'orcamento' ? 'orcamento' : null;
+    const rawReturnUrl = ctx.body.budgetReturnUrl ? String(ctx.body.budgetReturnUrl).trim() : '';
+    let safeReturnBase = null;
+    if (rawReturnUrl && /^https?:\/\//i.test(rawReturnUrl)) {
+      safeReturnBase = rawReturnUrl;
+    }
 
     const publicUrl = config.resolvePublicUrl(ctx.req);
+    const buildReturnUrl = (status) => {
+      if (safeReturnBase) {
+        const u = new URL(safeReturnBase);
+        u.searchParams.set('deposit', status);
+        u.searchParams.set('ref', referenceId);
+        if (budgetRef) u.searchParams.set('budgetRef', budgetRef);
+        return u.toString();
+      }
+      return `${publicUrl}/application?deposit=${status}&ref=${encodeURIComponent(referenceId)}`;
+    };
+
     const { checkoutUrl, wipayId } = await wipay.createPayment({
       amount,
       referenceId,
       customer: user.phone,
-      successUrl: `${publicUrl}/application?deposit=success&ref=${encodeURIComponent(referenceId)}`,
-      failureUrl: `${publicUrl}/application?deposit=failure&ref=${encodeURIComponent(referenceId)}`,
+      successUrl: buildReturnUrl('success'),
+      failureUrl: buildReturnUrl('failure'),
       callbackUrl: `${publicUrl}/api/webhooks/wipay`,
     });
 
@@ -143,6 +162,9 @@ module.exports = function registerUserRoutes(app) {
       referenceId,
       userId: user.id,
       goalId,
+      budgetRef,
+      budgetSource,
+      budgetReturnUrl: safeReturnBase,
       amount: String(amount),
       currency: 'aoa',
       customer: user.phone,
