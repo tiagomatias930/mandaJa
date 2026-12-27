@@ -983,7 +983,7 @@ async function doDeposit() {
         budgetReturnUrl: budgetContext?.returnUrl || undefined,
       },
     });
-    toast(window.MandaJaI18n?.t('toast.openingPayment', 'Código QR e-Kwanza pronto. Digitalize para concluir o pagamento.') || 'Código QR e-Kwanza pronto. Digitalize para concluir o pagamento.', 'ok');
+    toast(window.MandaJaI18n?.t('toast.openingPayment', 'Código QR pronto. Digitalize para concluir o pagamento.') || 'Código QR pronto. Digitalize para concluir o pagamento.', 'ok');
     input.value = '';
     state.budgetDeposit = null;
     const banner = $('#budget-deposit-banner');
@@ -1597,7 +1597,7 @@ if (screenParam === 'deposit' && budgetSourceParam === 'orcamento' && budgetAmou
     if (banner) banner.hidden = false;
     if (meta) {
       meta.textContent = budgetRefParam
-        ? `Referência ${budgetRefParam} · Clique em "Gerar código QR e-Kwanza" para concluir.`
+        ? `Referência ${budgetRefParam} · Clique em "Gerar código QR" para concluir.`
         : 'Valor pré-preenchido a partir da sua poupança no Orçamento.';
     }
   }

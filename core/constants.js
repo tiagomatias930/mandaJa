@@ -13,7 +13,7 @@ const DEFAULT_WITHDRAWAL_METHOD = WITHDRAWAL_METHODS[0];
 // Configuração de depósitos via e-Kwanza (QR Code).
 const DAILY_DEPOSIT_LIMIT = 25000;
 const EKWANZA_QR_PATH = '/ekwanza-qr.png';
-const DEPOSIT_METHOD_LABEL = 'e-Kwanza · QR Code';
+const DEPOSIT_METHOD_LABEL = 'Pagamento por QR Code';
 
 module.exports = {
   WITHDRAWAL_METHODS,

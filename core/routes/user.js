@@ -184,8 +184,8 @@ module.exports = function registerUserRoutes(app) {
     const updatedUsage = getDailyDepositUsage(user.id, store.state.deposits);
 
     notifications.addNotification(user.id, {
-      title: 'Depósito e-Kwanza iniciado',
-      body: `Pedido de ${amount.toLocaleString('pt-PT')} AOA registado (ref. ${referenceId}). Leia o código QR no e-Kwanza para concluir o pagamento.`,
+      title: 'Depósito iniciado',
+      body: `Pedido de ${amount.toLocaleString('pt-PT')} AOA registado (ref. ${referenceId}). Leia o código QR para concluir o pagamento.`,
       type: 'deposit',
       data: { referenceId },
     });
