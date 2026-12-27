@@ -581,6 +581,17 @@ function showApp() {
         : schedule ? 'O calendário já foi definido. Novas alterações serão enviadas como pedido à equipa.' : '';
   }
   $('#deposit-phone').textContent = user.phone;
+  const depositLimit = state.me.depositLimit || { dailyLimit: 25000, used: 0, remaining: 25000 };
+  const dailyRemainingEl = $('#deposit-daily-remaining');
+  if (dailyRemainingEl) {
+    dailyRemainingEl.textContent = depositLimit.remaining <= 0
+      ? `Limite atingido (${money(depositLimit.dailyLimit)} AOA/dia)`
+      : `${money(depositLimit.remaining)} AOA disponíveis hoje`;
+  }
+  $$('.amount-chips button').forEach((btn) => {
+    const chipAmount = Number(btn.dataset.amount || 0);
+    btn.disabled = chipAmount > depositLimit.remaining;
+  });
   $('#admin-link').hidden = user.role !== 'admin';
 
   $('#balance-value').textContent = money(balance);
@@ -832,12 +843,49 @@ function go(screen) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-/* ---------------- Depósito ---------------- */
+/* ---------------- Depósito (e-Kwanza QR) ---------------- */
+function resetDepositQrPanel() {
+  const formPanel = $('#deposit-form-panel');
+  const qrPanel = $('#ekwanza-qr-panel');
+  if (formPanel) formPanel.hidden = false;
+  if (qrPanel) qrPanel.hidden = true;
+}
+
+function showDepositQrPanel(result) {
+  const formPanel = $('#deposit-form-panel');
+  const qrPanel = $('#ekwanza-qr-panel');
+  if (formPanel) formPanel.hidden = true;
+  if (qrPanel) qrPanel.hidden = false;
+  const img = $('#ekwanza-qr-img');
+  if (img) img.src = result.qrCodeUrl || '/ekwanza-qr.png';
+  const amountEl = $('#ekwanza-qr-amount');
+  if (amountEl) amountEl.textContent = `${money(result.amount)} AOA`;
+  const refEl = $('#ekwanza-qr-ref');
+  if (refEl) refEl.textContent = result.referenceId || '—';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 async function doDeposit() {
   const input = $('#amount-input');
   const amount = parseAmountInput(input.value);
   if (!Number.isFinite(amount) || amount <= 0) {
     toast('Introduza um valor válido para o depósito.', 'error');
+    input.focus();
+    return;
+  }
+  const depositLimit = state.me?.depositLimit || { dailyLimit: 25000, remaining: 25000 };
+  if (amount > depositLimit.dailyLimit) {
+    toast(`O limite diário de depósito é ${money(depositLimit.dailyLimit)} AOA.`, 'error');
+    input.focus();
+    return;
+  }
+  if (amount > depositLimit.remaining) {
+    toast(
+      depositLimit.remaining <= 0
+        ? `Atingiu o limite diário de ${money(depositLimit.dailyLimit)} AOA. Tente novamente amanhã.`
+        : `Restam apenas ${money(depositLimit.remaining)} AOA disponíveis no limite diário de hoje.`,
+      'error',
+    );
     input.focus();
     return;
   }
@@ -856,13 +904,14 @@ async function doDeposit() {
         budgetReturnUrl: budgetContext?.returnUrl || undefined,
       },
     });
-    toast(window.MandaJaI18n?.t('toast.openingPayment', 'A abrir o pagamento seguro da MandaJá…') || 'A abrir o pagamento seguro da MandaJá…', 'ok');
+    toast(window.MandaJaI18n?.t('toast.openingPayment', 'Código QR e-Kwanza pronto. Digitalize para concluir o pagamento.') || 'Código QR e-Kwanza pronto. Digitalize para concluir o pagamento.', 'ok');
     input.value = '';
     state.budgetDeposit = null;
     const banner = $('#budget-deposit-banner');
     if (banner) banner.hidden = true;
     $$('.amount-chips button').forEach((b) => b.classList.remove('active'));
-    window.location.href = result.checkoutUrl;
+    showDepositQrPanel(result);
+    loadMe().catch(() => {});
   } catch (error) {
     toast(error.message, 'error');
   } finally {
@@ -1205,6 +1254,22 @@ function bind() {
     $$('.amount-chips button').forEach((b) => b.classList.toggle('active', b === btn));
   }));
   $('#deposit-btn').addEventListener('click', doDeposit);
+  $('#ekwanza-copy-ref')?.addEventListener('click', async () => {
+    const ref = $('#ekwanza-qr-ref')?.textContent?.trim();
+    if (!ref || ref === '—') return;
+    try {
+      await navigator.clipboard.writeText(ref);
+      toast('Referência copiada.', 'ok');
+    } catch {
+      toast(`Referência: ${ref}`, 'ok');
+    }
+  });
+  $('#ekwanza-done-btn')?.addEventListener('click', () => {
+    resetDepositQrPanel();
+    loadMe().catch(() => {});
+    go('statement');
+  });
+  $('#ekwanza-reset-btn')?.addEventListener('click', resetDepositQrPanel);
   $('#goal-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const body = Object.fromEntries(new FormData(event.currentTarget).entries());
@@ -1448,7 +1513,7 @@ if (screenParam === 'deposit' && budgetSourceParam === 'orcamento' && budgetAmou
     if (banner) banner.hidden = false;
     if (meta) {
       meta.textContent = budgetRefParam
-        ? `Referência ${budgetRefParam} · Clique em "Continuar para pagamento" para concluir.`
+        ? `Referência ${budgetRefParam} · Clique em "Gerar código QR e-Kwanza" para concluir.`
         : 'Valor pré-preenchido a partir da sua poupança no Orçamento.';
     }
   }

@@ -102,8 +102,9 @@
       'dep.goal': 'Associar a uma meta (opcional)',
       'dep.generalSavings': 'Poupança geral',
       'dep.phone': 'Telemóvel associado',
-      'dep.submit': 'Continuar para pagamento',
-      'dep.note': 'Será encaminhado para o pagamento seguro da MandaJá. O saldo é actualizado automaticamente após confirmação.',
+      'dep.dailyLimit': 'Limite diário',
+      'dep.submit': 'Gerar código QR e-Kwanza',
+      'dep.note': 'O pagamento é feito por leitura de código QR na app e-Kwanza (limite diário de 25.000 AOA). O saldo é actualizado após confirmação.',
 
       // Statement
       'st.title': 'Extrato',
@@ -161,7 +162,7 @@
 
       // Common / Modal
       'modal.close': 'Fechar',
-      'toast.openingPayment': 'A abrir o pagamento seguro da MandaJá…',
+      'toast.openingPayment': 'Código QR e-Kwanza pronto. Digitalize para concluir o pagamento.',
       'toast.depositSuccess': 'Pagamento confirmado! O saldo está a ser actualizado.',
       'toast.depositFailure': 'O pagamento não foi concluído.',
       'wd.statusPending': 'A aguardar aprovação',
@@ -301,8 +302,9 @@
       'dep.goal': 'Link to a goal (optional)',
       'dep.generalSavings': 'General savings',
       'dep.phone': 'Linked phone number',
-      'dep.submit': 'Continue to payment',
-      'dep.note': 'You will be directed to MandaJá secure payment. Your balance updates automatically after confirmation.',
+      'dep.dailyLimit': 'Daily limit',
+      'dep.submit': 'Generate e-Kwanza QR code',
+      'dep.note': 'Payment is made by scanning the QR code in the e-Kwanza app (daily limit of 25,000 AOA). Your balance updates after confirmation.',
 
       // Statement
       'st.title': 'Statement',
@@ -360,7 +362,7 @@
 
       // Common / Modal
       'modal.close': 'Close',
-      'toast.openingPayment': 'Opening MandaJá secure payment…',
+      'toast.openingPayment': 'e-Kwanza QR code ready. Scan to complete payment.',
       'toast.depositSuccess': 'Payment confirmed! Your balance is being updated.',
       'toast.depositFailure': 'Payment was not completed.',
       'wd.statusPending': 'Awaiting approval',

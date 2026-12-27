@@ -3,6 +3,20 @@
 const store = require('./store');
 const config = require('./config');
 const notifications = require('./notifications');
+const { DAILY_DEPOSIT_LIMIT } = require('./constants');
+
+function getDailyDepositUsage(userId, deposits = store.state.deposits, now = new Date()) {
+  const todayKey = now.toISOString().slice(0, 10);
+  const used = deposits
+    .filter((d) => d.userId === userId && d.status !== 'rejected' && String(d.createdAt || '').slice(0, 10) === todayKey)
+    .reduce((sum, d) => sum + Number(d.amount || 0), 0);
+  const roundedUsed = Math.round(used * 100) / 100;
+  return {
+    dailyLimit: DAILY_DEPOSIT_LIMIT,
+    used: roundedUsed,
+    remaining: Math.max(0, Math.round((DAILY_DEPOSIT_LIMIT - roundedUsed) * 100) / 100),
+  };
+}
 
 function applyBudgetDepositResult(deposit, status) {
   if (!deposit?.budgetRef) return;
@@ -170,7 +184,7 @@ async function reconcilePendingDeposits(deposits, wipayClient, { limit = 15, coo
   if (!wipayClient?.isConfigured?.()) return 0;
   const now = Date.now();
   const candidates = deposits
-    .filter((d) => d.status === 'pending' && (d.wipayId || d.referenceId))
+    .filter((d) => d.status === 'pending' && d.processor !== 'e-kwanza' && d.method !== 'e-kwanza-qr' && (d.wipayId || d.referenceId))
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     .filter((d) => cooldownMs <= 0 || now - (syncCooldown.get(d.id) || 0) >= cooldownMs)
     .slice(0, limit);
@@ -202,4 +216,4 @@ async function reconcilePendingDeposits(deposits, wipayClient, { limit = 15, coo
   return updated;
 }
 
-module.exports = { applyResult, applyCashoutResult, reconcilePendingDeposits };
+module.exports = { applyResult, applyCashoutResult, reconcilePendingDeposits, getDailyDepositUsage };

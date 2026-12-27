@@ -5,7 +5,8 @@ const config = require('../config');
 const store = require('../store');
 const { HttpError, requireUser, verifyPassword, hashPassword } = require('../auth');
 const wipay = require('../wipay');
-const { reconcilePendingDeposits } = require('../payments');
+const { DAILY_DEPOSIT_LIMIT, EKWANZA_QR_PATH, DEPOSIT_METHOD_LABEL } = require('../constants');
+const { reconcilePendingDeposits, getDailyDepositUsage } = require('../payments');
 const notifications = require('../notifications');
 const { publicUser } = require('./auth');
 const { availableBalance, withdrawalDateFor, withdrawalAvailable } = require('../withdrawals');
@@ -32,6 +33,7 @@ module.exports = function registerUserRoutes(app) {
     const deposits = depositsOf(ctx.user.id);
     const accepted = deposits.filter((d) => d.status === 'accepted');
     const balance = availableBalance(ctx.user.id);
+    const depositLimit = getDailyDepositUsage(ctx.user.id, deposits);
     const withdrawalDate = withdrawalDateFor(ctx.user.id);
     const days = daysUntil(withdrawalDate);
 
@@ -40,6 +42,9 @@ module.exports = function registerUserRoutes(app) {
         user: publicUser(ctx.user),
         balance,
         currency: 'AOA',
+        depositMethod: DEPOSIT_METHOD_LABEL,
+        depositQrUrl: EKWANZA_QR_PATH,
+        depositLimit,
         budgetAppUrl: config.budget.appUrl,
         preferences: { ...(ctx.user.preferences || { email: true, inApp: true }) },
         schedule: ctx.user.schedule || null,
@@ -119,10 +124,25 @@ module.exports = function registerUserRoutes(app) {
     if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
       throw new HttpError(400, 'Introduza um valor válido.', 'INVALID_AMOUNT');
     }
-    if (rawAmount > 1000000) {
-      throw new HttpError(400, 'O valor máximo por depósito é 1 000 000 AOA.', 'AMOUNT_TOO_LARGE');
-    }
     const amount = Math.round(rawAmount * 100) / 100;
+    if (amount > DAILY_DEPOSIT_LIMIT) {
+      throw new HttpError(
+        400,
+        `O limite diário de depósito é ${DAILY_DEPOSIT_LIMIT.toLocaleString('pt-PT')} AOA.`,
+        'DAILY_LIMIT_EXCEEDED',
+      );
+    }
+    const usage = getDailyDepositUsage(user.id, store.state.deposits);
+    if (amount > usage.remaining) {
+      const remainingLabel = usage.remaining.toLocaleString('pt-PT');
+      throw new HttpError(
+        400,
+        usage.remaining <= 0
+          ? `Atingiu o limite diário de depósito de ${DAILY_DEPOSIT_LIMIT.toLocaleString('pt-PT')} AOA. Tente novamente amanhã.`
+          : `Este valor ultrapassa o limite diário disponível (${remainingLabel} AOA restantes hoje de ${DAILY_DEPOSIT_LIMIT.toLocaleString('pt-PT')} AOA).`,
+        'DAILY_LIMIT_EXCEEDED',
+      );
+    }
     const goalId = ctx.body.goalId ? String(ctx.body.goalId) : null;
     if (goalId && !store.state.goals.some((goal) => goal.id === goalId && goal.userId === user.id && goal.status === 'active')) {
       throw new HttpError(400, 'Meta de poupança inválida ou pausada.', 'INVALID_GOAL');
@@ -139,26 +159,6 @@ module.exports = function registerUserRoutes(app) {
       safeReturnBase = rawReturnUrl;
     }
 
-    const buildReturnUrl = (status) => {
-      if (safeReturnBase) {
-        const u = new URL(safeReturnBase);
-        u.searchParams.set('deposit', status);
-        u.searchParams.set('ref', referenceId);
-        if (budgetRef) u.searchParams.set('budgetRef', budgetRef);
-        return u.toString();
-      }
-      return `${publicUrl}/application?deposit=${status}&ref=${encodeURIComponent(referenceId)}`;
-    };
-
-    const { checkoutUrl, wipayId } = await wipay.createPayment({
-      amount,
-      referenceId,
-      customer: user.phone,
-      successUrl: buildReturnUrl('success'),
-      failureUrl: buildReturnUrl('failure'),
-      callbackUrl: `${publicUrl}/api/webhooks/wipay`,
-    });
-
     store.state.deposits.push({
       id: `dep_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
       referenceId,
@@ -170,23 +170,39 @@ module.exports = function registerUserRoutes(app) {
       amount: String(amount),
       currency: 'aoa',
       customer: user.phone,
+      method: 'e-kwanza-qr',
+      qrCodeUrl: EKWANZA_QR_PATH,
       status: 'pending',
       statusReason: null,
       statusDatetime: null,
-      processor: null,
-      wipayId: wipayId || null,
+      processor: 'e-kwanza',
+      wipayId: null,
       createdAt: new Date().toISOString(),
     });
     store.save();
 
+    const updatedUsage = getDailyDepositUsage(user.id, store.state.deposits);
+
     notifications.addNotification(user.id, {
-      title: 'Depósito iniciado',
-      body: `Pedido de ${amount.toLocaleString('pt-PT')} AOA enviado. Aguardamos a confirmação do pagamento.`,
+      title: 'Depósito e-Kwanza iniciado',
+      body: `Pedido de ${amount.toLocaleString('pt-PT')} AOA registado (ref. ${referenceId}). Leia o código QR no e-Kwanza para concluir o pagamento.`,
       type: 'deposit',
       data: { referenceId },
     });
 
-    return { status: 201, body: { checkoutUrl, referenceId, amount } };
+    return {
+      status: 201,
+      body: {
+        referenceId,
+        amount,
+        method: DEPOSIT_METHOD_LABEL,
+        qrCodeUrl: EKWANZA_QR_PATH,
+        status: 'pending',
+        dailyLimit: updatedUsage.dailyLimit,
+        dailyUsed: updatedUsage.used,
+        dailyRemaining: updatedUsage.remaining,
+      },
+    };
   });
 
   /* ---------------- Notificações ---------------- */

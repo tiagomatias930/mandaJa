@@ -346,6 +346,12 @@ export default function AdminApp() {
           body: { status: decisionModal.status, reason: text },
         });
         showToast(decisionModal.status === 'approved' ? 'Levantamento enviado à WiPay.' : 'Levantamento recusado.');
+      } else if (decisionModal.kind === 'deposit') {
+        await api(`/api/admin/deposits/${encodeURIComponent(decisionModal.id)}`, {
+          method: 'PATCH',
+          body: { status: decisionModal.status, reason: text },
+        });
+        showToast(decisionModal.status === 'accepted' ? 'Depósito e-Kwanza confirmado.' : 'Depósito recusado.');
       } else if (decisionModal.kind === 'ticket') {
         await api(`/api/admin/schedule-tickets/${encodeURIComponent(decisionModal.id)}`, {
           method: 'PATCH',
@@ -973,18 +979,21 @@ export default function AdminApp() {
                     <tr>
                       <th>Referência</th>
                       <th>Utilizador</th>
+                      <th>Método</th>
                       <th>Valor</th>
                       <th>Estado</th>
                       <th>Data</th>
+                      <th>Acções</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredDeposits.length === 0 ? (
-                      <tr><td colSpan={5} className="adm-empty">Sem depósitos registados.</td></tr>
+                      <tr><td colSpan={7} className="adm-empty">Sem depósitos registados.</td></tr>
                     ) : filteredDeposits.map((d) => (
                       <tr key={d.id || d.referenceId}>
                         <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>{d.referenceId}</td>
                         <td>{d.userName}</td>
+                        <td>{d.processor === 'e-kwanza' || d.method === 'e-kwanza-qr' ? 'e-Kwanza QR' : 'WiPay'}</td>
                         <td><strong>{fmtAOA(d.amount)}</strong></td>
                         <td>
                           <span className={`orc-pill ${pillToneForStatus(d.status)}`}>
@@ -992,6 +1001,52 @@ export default function AdminApp() {
                           </span>
                         </td>
                         <td>{fmtDate(d.statusDatetime || d.createdAt)}</td>
+                        <td>
+                          {d.status === 'pending' ? (
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                className="orc-btn-indigo"
+                                style={{ padding: '6px 10px', fontSize: 12 }}
+                                disabled={busy}
+                                onClick={() => openDecisionModal({
+                                  kind: 'deposit',
+                                  id: d.id,
+                                  status: 'accepted',
+                                  title: `Confirmar depósito ${d.referenceId}`,
+                                  description: `Confirma que recebeu ${fmtAOA(d.amount)} de ${d.userName} via e-Kwanza QR?`,
+                                  label: 'Observação (opcional)',
+                                  placeholder: 'Ex.: Comprovativo e-Kwanza verificado',
+                                  confirmText: 'Confirmar depósito',
+                                  danger: false,
+                                })}
+                              >
+                                Confirmar
+                              </button>
+                              <button
+                                type="button"
+                                className="orc-btn-soft"
+                                style={{ padding: '6px 10px', fontSize: 12 }}
+                                disabled={busy}
+                                onClick={() => openDecisionModal({
+                                  kind: 'deposit',
+                                  id: d.id,
+                                  status: 'rejected',
+                                  title: `Recusar depósito ${d.referenceId}`,
+                                  description: `Indique o motivo para recusar o depósito de ${fmtAOA(d.amount)} de ${d.userName}.`,
+                                  label: 'Motivo (opcional)',
+                                  placeholder: 'Ex.: Pagamento não identificado no e-Kwanza',
+                                  confirmText: 'Recusar depósito',
+                                  danger: true,
+                                })}
+                              >
+                                Recusar
+                              </button>
+                            </div>
+                          ) : (
+                            <span style={{ color: '#8b93a5', fontSize: 12 }}>—</span>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

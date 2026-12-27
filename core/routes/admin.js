@@ -5,7 +5,7 @@ const store = require('../store');
 const { HttpError, requireAdmin, requireSuperAdmin, hashPassword } = require('../auth');
 const notifications = require('../notifications');
 const wipay = require('../wipay');
-const { reconcilePendingDeposits } = require('../payments');
+const { reconcilePendingDeposits, applyResult } = require('../payments');
 const { daysUntil } = require('./user');
 const { publicUser } = require('./auth');
 const { availableBalance } = require('../withdrawals');
@@ -146,6 +146,38 @@ module.exports = function registerAdminRoutes(app) {
             amount: Number(d.amount),
             userName: store.state.users.find((u) => u.id === d.userId)?.name || '—',
           })),
+      },
+    };
+  });
+
+  app.patch('/api/admin/deposits/:id', async (ctx) => {
+    requireAdmin(ctx);
+    const deposit = store.state.deposits.find((d) => d.id === ctx.params.id || d.referenceId === ctx.params.id);
+    if (!deposit) throw new HttpError(404, 'Depósito não encontrado.', 'DEPOSIT_NOT_FOUND');
+    if (deposit.status !== 'pending') {
+      throw new HttpError(409, 'Este depósito já foi finalizado.', 'DEPOSIT_ALREADY_REVIEWED');
+    }
+    const status = String(ctx.body?.status || '').toLowerCase();
+    if (!['accepted', 'rejected'].includes(status)) {
+      throw new HttpError(400, 'Estado inválido. Use accepted ou rejected.', 'INVALID_STATUS');
+    }
+    const reason = String(ctx.body?.reason || '').trim().slice(0, 300)
+      || (status === 'accepted' ? 'Confirmado via e-Kwanza QR' : 'Pagamento não identificado no e-Kwanza');
+    const result = applyResult({
+      reference_id: deposit.referenceId,
+      status,
+      processor: deposit.processor || 'e-kwanza',
+      status_reason: reason,
+      status_datetime: new Date().toISOString(),
+    });
+    if (!result.found) throw new HttpError(404, 'Depósito não encontrado.', 'DEPOSIT_NOT_FOUND');
+    return {
+      body: {
+        deposit: {
+          ...result.deposit,
+          amount: Number(result.deposit.amount),
+          userName: store.state.users.find((u) => u.id === result.deposit.userId)?.name || '—',
+        },
       },
     };
   });
