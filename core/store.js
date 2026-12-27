@@ -276,7 +276,14 @@ function seed() {
   save();
 }
 
-if (!useDatabase) seed();
+const isNextBuildPhase = process.env.NEXT_PHASE === 'phase-production-build';
+if (!useDatabase && !isNextBuildPhase) {
+  if (config.admin.email && config.admin.password) {
+    seed();
+  } else if (!currentState().meta.seeded) {
+    console.warn('[store] ADMIN_EMAIL e ADMIN_PASSWORD não configurados; seed adiado até serem definidos.');
+  }
+}
 
 module.exports = {
   get state() { return currentState(); },

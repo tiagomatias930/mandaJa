@@ -9,7 +9,7 @@ const api = registerRoutes(createApp({
   publicDir: path.join(process.cwd(), 'public'),
   adminDir: path.join(process.cwd(), 'admin'),
 }));
-const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_BODY_BYTES = 5 * 1024 * 1024;
 
 async function handle(request) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
