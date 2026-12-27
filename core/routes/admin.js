@@ -55,7 +55,7 @@ module.exports = function registerAdminRoutes(app) {
         },
         withdrawal: {
           date: store.state.settings.withdrawalDate,
-          method: 'Transferência bancária · WiPay',
+          method: 'Transferência bancária · Manual',
           daysRemaining: daysUntil(store.state.settings.withdrawalDate),
           accessBlocked: !!store.state.settings.accessBlocked,
         },
@@ -184,7 +184,7 @@ module.exports = function registerAdminRoutes(app) {
 
   app.get('/api/admin/settings', async (ctx) => {
     requireAdmin(ctx);
-    return { body: { settings: { ...store.state.settings, withdrawalMethod: 'Transferência bancária · WiPay' } } };
+    return { body: { settings: { ...store.state.settings, withdrawalMethod: 'Transferência bancária · Manual' } } };
   });
 
   app.put('/api/admin/settings', async (ctx) => {
@@ -228,7 +228,7 @@ module.exports = function registerAdminRoutes(app) {
     if (dateChanged) {
       notifications.notifyAll({
         title: 'Levantamento actualizado',
-        body: `Nova data de levantamento: ${store.state.settings.withdrawalDate}. Os pedidos serão pagos por transferência bancária via WiPay.`,
+        body: `Nova data de levantamento: ${store.state.settings.withdrawalDate}. Os pedidos serão pagos manualmente pelo administrador com comprovativo.`,
         type: 'system',
       });
     }

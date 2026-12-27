@@ -264,6 +264,13 @@ button:disabled { cursor: not-allowed; }
 .ekwanza-steps { text-align: left; margin: 0 0 16px; padding-left: 18px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
 .ekwanza-steps li { margin-bottom: 4px; }
 .ekwanza-actions { display: grid; gap: 8px; }
+.wd-countdown-card { text-align: center; margin-bottom: 14px; border: 1.5px solid rgba(75, 63, 245, .2); background: linear-gradient(180deg, #f8f9ff 0%, #fff 100%); }
+.wd-countdown-badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: rgba(75, 63, 245, .1); color: var(--blue); font-size: 11px; font-weight: 800; letter-spacing: .02em; margin-bottom: 10px; }
+.wd-countdown-clock { font-size: 42px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: .04em; color: var(--ink); line-height: 1.05; margin-bottom: 6px; }
+.wd-countdown-clock.overdue { color: #b45309; }
+.wd-countdown-card strong { display: block; font-size: 14px; margin-bottom: 4px; }
+.wd-countdown-card .muted { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.wd-proof-btn { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 12px; border-radius: 9px; border: 1px solid var(--line); background: #f7faff; color: var(--blue); font-weight: 700; cursor: pointer; }
 .goal-progress { height: 6px; background: #e8edf7; border-radius: 8px; margin-top: 8px; overflow: hidden; }
 .goal-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--blue), #23c1d8); }
 .legal-link { text-align: center; font-size: 12px; margin: 18px 0 28px; }

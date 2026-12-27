@@ -91,7 +91,7 @@
       'wd.sub': 'Receba o seu saldo por transferência bancária através da MandaJá.',
       'wd.amount': 'Valor a levantar (AOA)',
       'wd.iban': 'IBAN angolano (opcional para substituir o guardado)',
-      'wd.hint': 'A MandaJá envia levantamentos para uma conta bancária com IBAN angolano. O pedido fica sujeito à aprovação do administrador; depois é processado pela MandaJá.',
+      'wd.hint': 'O seu IBAN e número de telefone serão enviados ao administrador para pagamento manual. Tempo estimado: 10 minutos, com envio de comprovativo.',
       'wd.submit': 'Pedir levantamento',
 
       // Deposit
@@ -165,7 +165,7 @@
       'toast.openingPayment': 'Código QR e-Kwanza pronto. Digitalize para concluir o pagamento.',
       'toast.depositSuccess': 'Pagamento confirmado! O saldo está a ser actualizado.',
       'toast.depositFailure': 'O pagamento não foi concluído.',
-      'wd.statusPending': 'A aguardar aprovação',
+      'wd.statusPending': 'Em processamento (10 min)',
       'wd.statusSubmitting': 'A confirmar com a MandaJá',
       'wd.statusProcessing': 'A aguardar o banco',
       'wd.statusPaid': 'Pago',
@@ -291,7 +291,7 @@
       'wd.sub': 'Receive your balance by bank transfer through MandaJá.',
       'wd.amount': 'Amount to withdraw (AOA)',
       'wd.iban': 'Angolan IBAN (optional to replace saved one)',
-      'wd.hint': 'MandaJá sends withdrawals to a bank account with an Angolan IBAN. Requests require administrator approval before being processed by MandaJá.',
+      'wd.hint': 'Your IBAN and phone number will be sent to the administrator for manual payout. Estimated time: 10 minutes, with proof of payment.',
       'wd.submit': 'Request withdrawal',
 
       // Deposit
@@ -365,7 +365,7 @@
       'toast.openingPayment': 'e-Kwanza QR code ready. Scan to complete payment.',
       'toast.depositSuccess': 'Payment confirmed! Your balance is being updated.',
       'toast.depositFailure': 'Payment was not completed.',
-      'wd.statusPending': 'Awaiting approval',
+      'wd.statusPending': 'Processing (10 min)',
       'wd.statusSubmitting': 'Confirming with MandaJá',
       'wd.statusProcessing': 'Waiting for bank',
       'wd.statusPaid': 'Paid',

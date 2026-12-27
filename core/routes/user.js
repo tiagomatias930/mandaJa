@@ -58,7 +58,7 @@ module.exports = function registerUserRoutes(app) {
         },
         withdrawal: {
           date: withdrawalDate,
-          method: 'Transferência bancária · WiPay',
+          method: 'Transferência bancária · Manual',
           daysRemaining: days,
           available: withdrawalAvailable(ctx.user.id) && balance > 0,
           balance,

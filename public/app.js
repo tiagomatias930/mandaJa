@@ -678,14 +678,89 @@ function renderSupport() {
     </div>`).join('') : `<div class="empty">${esc(tr('sup.empty', 'Ainda não enviou pedidos de assistência.'))}</div>`;
 }
 
+let withdrawalCountdownTimer = null;
+
+function formatCountdown(msRemaining) {
+  const totalSeconds = Math.max(0, Math.ceil(msRemaining / 1000));
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function updateWithdrawalCountdown() {
+  const card = $('#withdrawal-countdown-card');
+  const clock = $('#wd-countdown-clock');
+  const title = $('#wd-countdown-title');
+  const meta = $('#wd-countdown-meta');
+  if (!card || !clock) return;
+
+  const active = [...state.withdrawals]
+    .reverse()
+    .find((w) => ['pending', 'submitting', 'processing'].includes(w.status));
+  if (!active) {
+    card.hidden = true;
+    if (withdrawalCountdownTimer) {
+      clearInterval(withdrawalCountdownTimer);
+      withdrawalCountdownTimer = null;
+    }
+    return;
+  }
+
+  const targetMs = active.estimatedCompleteAt
+    ? Date.parse(active.estimatedCompleteAt)
+    : Date.parse(active.createdAt) + 10 * 60 * 1000;
+  const remainingMs = targetMs - Date.now();
+  card.hidden = false;
+  clock.textContent = formatCountdown(remainingMs);
+  clock.classList.toggle('overdue', remainingMs <= 0);
+  if (title) {
+    title.textContent = remainingMs > 0
+      ? 'Tempo estimado para conclusão'
+      : 'A aguardar confirmação do administrador';
+  }
+  if (meta) {
+    const netLabel = active.netAmount !== undefined ? `${money(active.netAmount)} AOA` : `${money(active.amount)} AOA`;
+    meta.textContent = remainingMs > 0
+      ? `Pedido de ${netLabel} (líquido) enviado com o seu IBAN e telefone. Assim que o pagamento for feito, o comprovativo aparecerá aqui.`
+      : `O prazo estimado de 10 minutos foi atingido. O administrador continua a processar o pagamento de ${netLabel} e anexará o comprovativo assim que concluir.`;
+  }
+
+  if (!withdrawalCountdownTimer) {
+    withdrawalCountdownTimer = setInterval(updateWithdrawalCountdown, 1000);
+  }
+}
+
+async function openWithdrawalProof(withdrawalId) {
+  try {
+    const data = await api(`/api/withdrawals/${encodeURIComponent(withdrawalId)}/proof`);
+    const proof = data?.proof;
+    if (!proof?.dataUrl) throw new Error('Comprovativo indisponível.');
+    const response = await fetch(proof.dataUrl);
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const win = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!win) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = proof.name || 'comprovativo';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (error) {
+    toast(error.message || 'Não foi possível abrir o comprovativo.', 'error');
+  }
+}
+
 function getWithdrawalLabels() {
   const tr = (k, fb) => window.MandaJaI18n?.t(k, fb) || fb;
   return {
-    pending: tr('wd.statusPending', 'A aguardar aprovação'),
-    submitting: tr('wd.statusSubmitting', 'A confirmar com a MandaJá'),
-    processing: tr('wd.statusProcessing', 'A aguardar o banco'),
+    pending: tr('wd.statusPending', 'Em processamento (10 min)'),
+    submitting: tr('wd.statusSubmitting', 'Em processamento'),
+    processing: tr('wd.statusProcessing', 'A aguardar confirmação'),
     paid: tr('wd.statusPaid', 'Pago'),
-    approved: tr('wd.statusApproved', 'Aprovado'),
+    approved: tr('wd.statusApproved', 'Pago'),
     rejected: tr('wd.statusRejected', 'Recusado'),
     failed: tr('wd.statusFailed', 'Em verificação pela MandaJá'),
   };
@@ -694,10 +769,14 @@ function getWithdrawalLabels() {
 function renderWithdrawals() {
   const list = $('#withdrawals-list');
   if (!list) return;
+  updateWithdrawalCountdown();
   const labels = getWithdrawalLabels();
   list.innerHTML = state.withdrawals.length ? [...state.withdrawals].reverse().map((w) => {
     const feeInfo = w.feeAmount !== undefined ? ` · Taxa 1%: ${money(w.feeAmount)} · Líquido: ${money(w.netAmount)} AOA` : '';
-    return `<div class="list-item"><div class="list-main"><strong>${money(w.amount)} AOA · ${labels[w.status] || w.status}</strong><small>${esc(dateFmt(w.statusDatetime || w.reviewedAt || w.createdAt))}${w.ibanMasked ? ` · ${esc(w.ibanMasked)}` : ''}${feeInfo}${w.reason ? ` · ${esc(w.reason)}` : ''}</small></div></div>`;
+    const proofBtn = w.hasProof
+      ? `<div><button type="button" class="wd-proof-btn" data-proof-id="${esc(w.id)}">Ver comprovativo${w.proofName ? ` (${esc(w.proofName)})` : ''}</button></div>`
+      : '';
+    return `<div class="list-item"><div class="list-main"><strong>${money(w.amount)} AOA · ${labels[w.status] || w.status}</strong><small>${esc(dateFmt(w.statusDatetime || w.reviewedAt || w.createdAt))}${w.ibanMasked ? ` · ${esc(w.ibanMasked)}` : ''}${feeInfo}${w.reason ? ` · ${esc(w.reason)}` : ''}</small>${proofBtn}</div></div>`;
   }).join('') : '<div class="empty">Ainda não pediu levantamentos.</div>';
 }
 
@@ -1270,6 +1349,11 @@ function bind() {
     go('statement');
   });
   $('#ekwanza-reset-btn')?.addEventListener('click', resetDepositQrPanel);
+  $('#withdrawals-list')?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-proof-id]');
+    if (!btn) return;
+    openWithdrawalProof(btn.dataset.proofId);
+  });
   $('#goal-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const body = Object.fromEntries(new FormData(event.currentTarget).entries());

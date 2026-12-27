@@ -181,6 +181,7 @@ export default function AdminApp() {
   // Decision Modal (replaces window.prompt)
   const [decisionModal, setDecisionModal] = useState(null);
   const [decisionText, setDecisionText] = useState('');
+  const [decisionProof, setDecisionProof] = useState(null);
   const [decisionError, setDecisionError] = useState('');
 
   const showToast = useCallback((message, tone = 'ok') => {
@@ -325,14 +326,83 @@ export default function AdminApp() {
 
   const openDecisionModal = (config) => {
     setDecisionText('');
+    setDecisionProof(null);
     setDecisionError('');
     setDecisionModal(config);
+  };
+
+  const handleProofFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setDecisionProof(null);
+      return;
+    }
+    const allowed = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'];
+    if (!allowed.includes(file.type)) {
+      setDecisionError('Use um ficheiro PNG, JPG, WEBP ou PDF.');
+      setDecisionProof(null);
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      setDecisionError('O comprovativo deve ter no máximo 3 MB.');
+      setDecisionProof(null);
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setDecisionError('');
+      setDecisionProof({ name: file.name, type: file.type, size: file.size, dataUrl: String(reader.result || '') });
+    };
+    reader.onerror = () => {
+      setDecisionError('Não foi possível ler o ficheiro selecionado.');
+      setDecisionProof(null);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const openProof = async (withdrawalId) => {
+    try {
+      const data = await api(`/api/withdrawals/${encodeURIComponent(withdrawalId)}/proof`);
+      const proof = data?.proof;
+      if (!proof?.dataUrl) throw new Error('Comprovativo indisponível.');
+      const res = await fetch(proof.dataUrl);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = proof.name || 'comprovativo';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      showToast(error.message || 'Erro ao abrir comprovativo.', 'error');
+    }
+  };
+
+  const copyText = async (value, label) => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(String(value));
+      showToast(`${label} copiado.`);
+    } catch {
+      showToast(`${label}: ${value}`);
+    }
   };
 
   const submitDecision = async (e) => {
     e.preventDefault();
     if (!decisionModal) return;
     const text = decisionText.trim();
+    if (decisionModal.requireProof && !decisionProof) {
+      setDecisionError('Anexe o comprovativo de pagamento antes de confirmar.');
+      return;
+    }
     if (decisionModal.requiredMin && text.length < decisionModal.requiredMin) {
       setDecisionError(`Indique pelo menos ${decisionModal.requiredMin} caracteres.`);
       return;
@@ -343,9 +413,15 @@ export default function AdminApp() {
       if (decisionModal.kind === 'withdrawal') {
         await api(`/api/admin/withdrawals/${encodeURIComponent(decisionModal.id)}`, {
           method: 'PATCH',
-          body: { status: decisionModal.status, reason: text },
+          body: {
+            status: decisionModal.status,
+            reason: text,
+            ...(decisionModal.requireProof && decisionProof ? { proof: decisionProof } : {}),
+          },
         });
-        showToast(decisionModal.status === 'approved' ? 'Levantamento enviado à WiPay.' : 'Levantamento recusado.');
+        showToast(decisionModal.status === 'paid' || decisionModal.status === 'approved'
+          ? 'Levantamento confirmado com comprovativo.'
+          : 'Levantamento recusado.');
       } else if (decisionModal.kind === 'deposit') {
         await api(`/api/admin/deposits/${encodeURIComponent(decisionModal.id)}`, {
           method: 'PATCH',
@@ -1102,7 +1178,36 @@ export default function AdminApp() {
                               </div>
                             ) : null}
                           </td>
-                          <td style={{ fontFamily: 'monospace' }}>{w.ibanMasked || '—'}</td>
+                          <td style={{ fontFamily: 'monospace', fontSize: 12.5 }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <span>{w.iban || w.ibanMasked || '—'}</span>
+                                {(w.iban || w.ibanMasked) ? (
+                                  <button
+                                    type="button"
+                                    className="orc-chip"
+                                    style={{ padding: '2px 7px', fontSize: 10.5 }}
+                                    onClick={() => copyText(w.iban || w.ibanMasked, 'IBAN')}
+                                  >
+                                    Copiar
+                                  </button>
+                                ) : null}
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'inherit', color: '#5e6678', fontSize: 12 }}>
+                                <span>Tel: <strong>{w.userPhone || '—'}</strong></span>
+                                {w.userPhone ? (
+                                  <button
+                                    type="button"
+                                    className="orc-chip"
+                                    style={{ padding: '2px 7px', fontSize: 10.5 }}
+                                    onClick={() => copyText(w.userPhone, 'Telefone')}
+                                  >
+                                    Copiar
+                                  </button>
+                                ) : null}
+                              </div>
+                            </div>
+                          </td>
                           <td>
                             <span className={`orc-pill ${pillToneForStatus(w.status)}`}>
                               {WITHDRAW_LABELS[w.status] || w.status}
@@ -1120,17 +1225,17 @@ export default function AdminApp() {
                                   onClick={() => openDecisionModal({
                                     kind: 'withdrawal',
                                     id: w.id,
-                                    status: 'approved',
-                                    title: 'Aprovar levantamento',
-                                    subtitle: `Confirme o envio de ${fmtAOA(w.amount)} para ${w.userName}.`,
-                                    label: 'Justificação da aprovação',
-                                    placeholder: 'Ex.: Dados IBAN validados e saldo conferido.',
-                                    requiredMin: 10,
-                                    confirmText: 'Aprovar e enviar à WiPay',
+                                    status: 'paid',
+                                    requireProof: true,
+                                    title: 'Confirmar levantamento',
+                                    subtitle: `Envie ${fmtAOA(w.netAmount !== undefined ? w.netAmount : w.amount)} para ${w.userName} (${w.iban || w.ibanMasked || '—'} · Tel: ${w.userPhone || '—'}), anexe o comprovativo e confirme.`,
+                                    label: 'Observação (opcional)',
+                                    placeholder: 'Ex.: Transferência manual realizada com sucesso.',
+                                    confirmText: 'Confirmar levantamento',
                                     tone: 'indigo',
                                   })}
                                 >
-                                  <CheckCircle2 size={13} /> Aprovar
+                                  <CheckCircle2 size={13} /> Confirmar
                                 </button>
                                 <button
                                   type="button"
@@ -1151,6 +1256,14 @@ export default function AdminApp() {
                                   <XCircle size={13} /> Negar
                                 </button>
                               </div>
+                            ) : w.hasProof ? (
+                              <button
+                                type="button"
+                                className="orc-chip"
+                                onClick={() => openProof(w.id)}
+                              >
+                                Ver comprovativo
+                              </button>
                             ) : (
                               <span style={{ color: '#8b93a5' }}>—</span>
                             )}
@@ -1444,7 +1557,7 @@ export default function AdminApp() {
                 </div>
 
                 <p style={{ margin: 0, fontSize: 12.5, color: '#8b93a5' }}>
-                  Os levantamentos são pagos por transferência bancária via WiPay para um IBAN angolano.
+                  Os levantamentos são pagos manualmente pelo administrador para o IBAN indicado, com envio de comprovativo (tempo estimado: 10 minutos).
                 </p>
 
                 {settingsStatus ? (
@@ -1662,6 +1775,22 @@ export default function AdminApp() {
         subtitle={decisionModal?.subtitle || ''}
       >
         <form onSubmit={submitDecision} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {decisionModal?.requireProof ? (
+            <label className="orc-field">
+              <span>Comprovativo de pagamento (PNG, JPG, WEBP ou PDF · máx. 3 MB) *</span>
+              <input
+                className="orc-input"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,application/pdf"
+                onChange={handleProofFileChange}
+              />
+              {decisionProof ? (
+                <small style={{ color: '#1a9b54', fontWeight: 600 }}>
+                  Anexado: {decisionProof.name} ({Math.max(1, Math.round(decisionProof.size / 1024))} KB)
+                </small>
+              ) : null}
+            </label>
+          ) : null}
           <label className="orc-field">
             <span>{decisionModal?.label || 'Nota'}</span>
             <textarea

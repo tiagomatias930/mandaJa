@@ -268,6 +268,12 @@
     <section id="screen-withdrawals" class="screen">
       <div class="screen-head"><h2 data-i18n="wd.title">Levantamentos</h2><p data-i18n="wd.sub">Receba o seu saldo por transferência bancária através da MandaJá.</p></div>
       <div id="withdrawal-availability" class="panel withdrawal-notice"></div>
+      <div id="withdrawal-countdown-card" class="panel wd-countdown-card" hidden>
+        <div class="wd-countdown-badge">Em processamento manual</div>
+        <div class="wd-countdown-clock" id="wd-countdown-clock">10:00</div>
+        <strong id="wd-countdown-title">Tempo estimado para conclusão</strong>
+        <p id="wd-countdown-meta" class="muted">O seu IBAN e número de telefone foram enviados ao administrador. Assim que o pagamento for concluído, receberá o comprovativo aqui.</p>
+      </div>
       <form id="withdrawal-form" class="panel deposit-panel">
         <label class="field-label"><span data-i18n="wd.amount">Valor a levantar (AOA)</span><input name="amount" type="text" required inputmode="decimal" autocomplete="off" placeholder="1.000,00" data-thousands></label>
         <div id="withdrawal-fee-box" class="withdrawal-fee-box" aria-live="polite">
@@ -276,7 +282,7 @@
           <div class="wd-fee-net"><span>Valor líquido a receber</span><strong id="wd-fee-net">0,00 AOA</strong></div>
         </div>
         <label class="field-label"><span data-i18n="wd.iban">IBAN angolano (opcional para substituir o guardado)</span><input name="iban" type="text" minlength="25" maxlength="34" placeholder="AO06 0000 0000 0000 0000 0000 1" autocomplete="off" autocapitalize="characters"></label>
-        <p id="withdrawal-method-hint" class="fine-print" data-i18n="wd.hint">A MandaJá envia levantamentos para uma conta bancária com IBAN angolano. O pedido fica sujeito à aprovação do administrador; depois é processado pela MandaJá.</p>
+        <p id="withdrawal-method-hint" class="fine-print" data-i18n="wd.hint">O seu IBAN e número de telefone serão enviados ao administrador para pagamento manual. Tempo estimado: 10 minutos, com envio de comprovativo.</p>
         <button class="btn primary wide" type="submit" data-i18n="wd.submit">Pedir levantamento</button>
       </form>
       <div id="withdrawals-list" class="card-list"></div>
