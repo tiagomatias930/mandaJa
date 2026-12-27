@@ -248,6 +248,18 @@ function toast(message, type = '') {
 function clearSessionState() {
   const snapshotKey = state.me?.user?.id ? `${OFFLINE_SNAPSHOT_PREFIX}${state.me.user.id}` : null;
   if (snapshotKey) localStorage.removeItem(snapshotKey);
+  if (typeof navGuideState !== 'undefined') {
+    clearTimeout(navGuideState.autoTimer);
+    navGuideState.autoCheckedUserId = null;
+    if (navGuideState.active) {
+      navGuideState.active = false;
+      const overlay = $('#nav-guide');
+      if (overlay) { overlay.hidden = true; overlay.classList.remove('has-spotlight'); }
+      document.removeEventListener('keydown', handleNavGuideKeydown);
+      window.removeEventListener('resize', scheduleNavGuideReposition);
+      window.removeEventListener('scroll', scheduleNavGuideReposition);
+    }
+  }
   state.token = null;
   state.me = null;
   localStorage.removeItem(TOKEN_KEY);
@@ -615,6 +627,8 @@ function showApp() {
   if (state.deepLinkScreen) {
     go(state.deepLinkScreen);
     state.deepLinkScreen = null;
+  } else {
+    maybeAutoStartNavGuide();
   }
 }
 
@@ -1474,6 +1488,26 @@ function bind() {
       renderDeposits();
       renderSupport();
     }
+    if (navGuideState.active) renderNavGuideStep();
+  });
+  $('#guide-btn')?.addEventListener('click', () => startNavGuide(0));
+  $('#open-guide-btn')?.addEventListener('click', () => startNavGuide(0));
+  $('#nav-guide-close')?.addEventListener('click', () => stopNavGuide({ completed: false }));
+  $('#nav-guide-skip')?.addEventListener('click', () => stopNavGuide({ completed: false }));
+  $('#nav-guide-backdrop')?.addEventListener('click', () => stopNavGuide({ completed: false }));
+  $('#nav-guide-prev')?.addEventListener('click', () => {
+    if (navGuideState.index > 0) {
+      navGuideState.index -= 1;
+      renderNavGuideStep();
+    }
+  });
+  $('#nav-guide-next')?.addEventListener('click', () => {
+    if (navGuideState.index >= NAV_GUIDE_STEPS.length - 1) {
+      stopNavGuide({ completed: true });
+    } else {
+      navGuideState.index += 1;
+      renderNavGuideStep();
+    }
   });
   $('#change-password-btn').addEventListener('click', () => openModal('password'));
   $('#modal-close').addEventListener('click', closeModal);
@@ -1565,6 +1599,243 @@ function base64UrlBytes(value) {
   const padded = value + '='.repeat((4 - value.length % 4) % 4);
   const raw = atob(padded.replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+}
+
+/* ---------------- Guia de Navegação (Onboarding Tour) ---------------- */
+const NAV_GUIDE_STORAGE_PREFIX = 'mandaja_nav_guide_seen:';
+const NAV_GUIDE_STEPS = [
+  { key: 's1', screen: 'home', selector: null },
+  { key: 's2', screen: 'home', selector: '.balance-card' },
+  { key: 's3', screen: 'home', selector: '.quick-actions' },
+  { key: 's4', screen: 'home', selector: '.quick-actions [data-go="deposit"]' },
+  { key: 's5', screen: 'home', selector: '#open-budget-btn' },
+  { key: 's6', screen: 'home', selector: '#screen-home .countdown-card' },
+  { key: 's7', screen: 'home', selector: '.top-actions' },
+  { key: 's8', screen: 'home', selector: '.bottom-nav' },
+  { key: 's9', screen: 'deposit', selector: '#deposit-form-panel' },
+  { key: 's10', screen: 'statement', selector: '#screen-statement .summary-strip' },
+  { key: 's11', screen: 'goals', selector: '#goal-form' },
+  { key: 's12', screen: 'withdrawals', selector: '#withdrawal-form' },
+  { key: 's13', screen: 'profile', selector: '#screen-profile .profile-panel' },
+];
+
+const navGuideState = {
+  active: false,
+  index: 0,
+  returnScreen: 'home',
+  autoTimer: null,
+  autoCheckedUserId: null,
+  repositionRaf: 0,
+};
+
+function navGuideStorageKey() {
+  const userId = state.me?.user?.id;
+  return userId ? `${NAV_GUIDE_STORAGE_PREFIX}${userId}` : null;
+}
+
+function hasSeenNavGuide() {
+  const key = navGuideStorageKey();
+  if (!key) return true;
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return true;
+  }
+}
+
+function markNavGuideSeen() {
+  const key = navGuideStorageKey();
+  if (!key) return;
+  try {
+    localStorage.setItem(key, '1');
+  } catch { /* ignore storage errors */ }
+}
+
+function maybeAutoStartNavGuide() {
+  const userId = state.me?.user?.id;
+  if (!userId || navGuideState.active || navGuideState.autoCheckedUserId === userId) return;
+  navGuideState.autoCheckedUserId = userId;
+  if (state.budgetDeposit || hasSeenNavGuide()) return;
+  clearTimeout(navGuideState.autoTimer);
+  navGuideState.autoTimer = setTimeout(() => {
+    if (state.me && !$('#app-screen')?.hidden && !navGuideState.active && !hasSeenNavGuide()) {
+      startNavGuide(0);
+    }
+  }, 450);
+}
+
+function handleNavGuideKeydown(event) {
+  if (!navGuideState.active) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    stopNavGuide({ completed: false });
+  } else if (event.key === 'ArrowRight' || event.key === 'Enter') {
+    const tag = event.target?.tagName;
+    if (event.key === 'Enter' && (tag === 'BUTTON' || tag === 'A')) return;
+    event.preventDefault();
+    if (navGuideState.index >= NAV_GUIDE_STEPS.length - 1) stopNavGuide({ completed: true });
+    else { navGuideState.index += 1; renderNavGuideStep(); }
+  } else if (event.key === 'ArrowLeft') {
+    event.preventDefault();
+    if (navGuideState.index > 0) { navGuideState.index -= 1; renderNavGuideStep(); }
+  }
+}
+
+function scheduleNavGuideReposition() {
+  if (!navGuideState.active) return;
+  cancelAnimationFrame(navGuideState.repositionRaf);
+  navGuideState.repositionRaf = requestAnimationFrame(() => positionNavGuideElements());
+}
+
+function positionNavGuideElements() {
+  if (!navGuideState.active) return;
+  const overlay = $('#nav-guide');
+  const spotlight = $('#nav-guide-spotlight');
+  const card = $('#nav-guide-card');
+  if (!overlay || !spotlight || !card) return;
+
+  const step = NAV_GUIDE_STEPS[navGuideState.index];
+  const target = step?.selector ? document.querySelector(step.selector) : null;
+  const rect = target ? target.getBoundingClientRect() : null;
+  const isVisible = rect && rect.width > 0 && rect.height > 0;
+
+  if (!isVisible) {
+    overlay.classList.remove('has-spotlight');
+    spotlight.hidden = true;
+    card.classList.add('is-centered');
+    card.style.top = '';
+    card.style.left = '';
+    return;
+  }
+
+  overlay.classList.add('has-spotlight');
+  spotlight.hidden = false;
+  card.classList.remove('is-centered');
+
+  const pad = 6;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const sTop = Math.max(4, rect.top - pad);
+  const sLeft = Math.max(4, rect.left - pad);
+  const sRight = Math.min(vw - 4, rect.right + pad);
+  const sBottom = Math.min(vh - 4, rect.bottom + pad);
+  const sWidth = Math.max(0, sRight - sLeft);
+  const sHeight = Math.max(0, sBottom - sTop);
+
+  spotlight.style.top = `${sTop}px`;
+  spotlight.style.left = `${sLeft}px`;
+  spotlight.style.width = `${sWidth}px`;
+  spotlight.style.height = `${sHeight}px`;
+
+  // Position card below target if space allows, otherwise above, otherwise centered.
+  const margin = 14;
+  const cardRect = card.getBoundingClientRect();
+  const cardW = cardRect.width || Math.min(360, vw - 28);
+  const cardH = cardRect.height || 210;
+
+  const spaceBelow = vh - sBottom - margin;
+  const spaceAbove = sTop - margin;
+
+  let top;
+  if (spaceBelow >= cardH) {
+    top = sBottom + margin;
+  } else if (spaceAbove >= cardH) {
+    top = sTop - cardH - margin;
+  } else {
+    top = Math.max(12, Math.min(vh - cardH - 12, (vh - cardH) / 2));
+  }
+
+  let left = sLeft + sWidth / 2 - cardW / 2;
+  left = Math.max(14, Math.min(vw - cardW - 14, left));
+
+  card.style.top = `${top}px`;
+  card.style.left = `${left}px`;
+}
+
+function renderNavGuideStep() {
+  const overlay = $('#nav-guide');
+  if (!overlay) return;
+  const tr = (k, fb) => window.MandaJaI18n?.t(k, fb) || fb;
+  const step = NAV_GUIDE_STEPS[navGuideState.index];
+  if (!step) return;
+
+  if (step.screen && state.screen !== step.screen) {
+    go(step.screen);
+  }
+
+  const badgeEl = $('#nav-guide-badge');
+  const counterEl = $('#nav-guide-counter');
+  const titleEl = $('#nav-guide-title');
+  const textEl = $('#nav-guide-text');
+  const barEl = $('#nav-guide-progress-bar');
+  const prevBtn = $('#nav-guide-prev');
+  const nextBtn = $('#nav-guide-next');
+  const skipBtn = $('#nav-guide-skip');
+
+  const total = NAV_GUIDE_STEPS.length;
+  const idx = navGuideState.index;
+
+  if (badgeEl) badgeEl.textContent = tr(`guide.${step.key}.badge`, step.screen);
+  if (counterEl) counterEl.textContent = `${idx + 1} / ${total}`;
+  if (titleEl) titleEl.textContent = tr(`guide.${step.key}.title`, '');
+  if (textEl) textEl.textContent = tr(`guide.${step.key}.text`, '');
+  if (barEl) barEl.style.width = `${Math.round(((idx + 1) / total) * 100)}%`;
+  if (prevBtn) prevBtn.disabled = idx === 0;
+  if (nextBtn) nextBtn.textContent = idx === total - 1 ? tr('guide.done', 'Concluir') : tr('guide.next', 'Próximo');
+  if (skipBtn) skipBtn.textContent = tr('guide.skip', 'Saltar guia');
+
+  const target = step.selector ? document.querySelector(step.selector) : null;
+  if (target) {
+    const style = window.getComputedStyle(target);
+    if (style.position !== 'fixed') {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  } else {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  positionNavGuideElements();
+  setTimeout(positionNavGuideElements, 180);
+  setTimeout(positionNavGuideElements, 360);
+}
+
+function startNavGuide(startIndex = 0) {
+  const overlay = $('#nav-guide');
+  if (!overlay || !state.me) return;
+  if (!navGuideState.active) {
+    navGuideState.returnScreen = state.screen || 'home';
+  }
+  const np = $('#notification-panel');
+  if (np) np.hidden = true;
+  navGuideState.active = true;
+  navGuideState.index = Math.max(0, Math.min(NAV_GUIDE_STEPS.length - 1, startIndex));
+  overlay.hidden = false;
+  document.addEventListener('keydown', handleNavGuideKeydown);
+  window.addEventListener('resize', scheduleNavGuideReposition);
+  window.addEventListener('scroll', scheduleNavGuideReposition, { passive: true });
+  renderNavGuideStep();
+}
+
+function stopNavGuide({ completed = false } = {}) {
+  const overlay = $('#nav-guide');
+  clearTimeout(navGuideState.autoTimer);
+  cancelAnimationFrame(navGuideState.repositionRaf);
+  navGuideState.active = false;
+  if (overlay) {
+    overlay.hidden = true;
+    overlay.classList.remove('has-spotlight');
+  }
+  document.removeEventListener('keydown', handleNavGuideKeydown);
+  window.removeEventListener('resize', scheduleNavGuideReposition);
+  window.removeEventListener('scroll', scheduleNavGuideReposition);
+  markNavGuideSeen();
+  if (navGuideState.returnScreen && state.screen !== navGuideState.returnScreen) {
+    go(navGuideState.returnScreen);
+  }
+  if (completed) {
+    const tr = (k, fb) => window.MandaJaI18n?.t(k, fb) || fb;
+    toast(tr('guide.toastDone', 'Guia concluído! Pode revê-lo quando quiser no ícone "?" ou em Perfil.'), 'ok');
+  }
 }
 
 /* ---------------- Arranque ---------------- */
