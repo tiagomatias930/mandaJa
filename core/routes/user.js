@@ -256,6 +256,7 @@ module.exports = function registerUserRoutes(app) {
     };
     if (typeof ctx.body.email === 'boolean') user.preferences.email = ctx.body.email;
     if (typeof ctx.body.inApp === 'boolean') user.preferences.inApp = ctx.body.inApp;
+    if (typeof ctx.body.navGuideSeen === 'boolean') user.preferences.navGuideSeen = ctx.body.navGuideSeen;
     store.save();
     return { body: { preferences: { ...user.preferences } } };
   });

@@ -262,6 +262,7 @@ function clearSessionState() {
   }
   state.token = null;
   state.me = null;
+  state.justRegistered = false;
   localStorage.removeItem(TOKEN_KEY);
 }
 
@@ -413,6 +414,7 @@ async function submitAuth(form, kind) {
     }
     state.token = result.accessToken || result.token;
     localStorage.setItem(TOKEN_KEY, state.token);
+    if (kind === 'register') state.justRegistered = true;
     await loadMe();
   } catch (error) {
     if (kind === 'register' && error.code === 'OTP_EMAIL_FAILED') showEmailVerification(data.email);
@@ -1317,6 +1319,7 @@ function bind() {
       });
       state.token = result.accessToken || result.token;
       localStorage.setItem(TOKEN_KEY, state.token);
+      state.justRegistered = true;
       await loadMe();
     } catch (error) {
       showAuthError(error.message);
@@ -1634,6 +1637,7 @@ function navGuideStorageKey() {
 }
 
 function hasSeenNavGuide() {
+  if (state.me?.preferences?.navGuideSeen === true) return true;
   const key = navGuideStorageKey();
   if (!key) return true;
   try {
@@ -1645,20 +1649,30 @@ function hasSeenNavGuide() {
 
 function markNavGuideSeen() {
   const key = navGuideStorageKey();
-  if (!key) return;
-  try {
-    localStorage.setItem(key, '1');
-  } catch { /* ignore storage errors */ }
+  if (key) {
+    try {
+      localStorage.setItem(key, '1');
+    } catch { /* ignore storage errors */ }
+  }
+  if (state.me && state.me.preferences?.navGuideSeen !== true) {
+    state.me.preferences = { ...(state.me.preferences || {}), navGuideSeen: true };
+    if (navigator.onLine && !state.offlineMode) {
+      api('/api/me/preferences', { method: 'PUT', body: { navGuideSeen: true } }).catch(() => {});
+    }
+  }
 }
 
 function maybeAutoStartNavGuide() {
   const userId = state.me?.user?.id;
   if (!userId || navGuideState.active || navGuideState.autoCheckedUserId === userId) return;
   navGuideState.autoCheckedUserId = userId;
-  if (state.budgetDeposit || hasSeenNavGuide()) return;
+  // Só aparece automaticamente para contas acabadas de criar e apenas uma vez.
+  if (!state.justRegistered || state.budgetDeposit || hasSeenNavGuide()) return;
+  state.justRegistered = false;
   clearTimeout(navGuideState.autoTimer);
   navGuideState.autoTimer = setTimeout(() => {
     if (state.me && !$('#app-screen')?.hidden && !navGuideState.active && !hasSeenNavGuide()) {
+      markNavGuideSeen();
       startNavGuide(0);
     }
   }, 450);
