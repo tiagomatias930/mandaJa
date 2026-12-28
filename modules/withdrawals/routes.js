@@ -98,7 +98,15 @@ module.exports = function registerWithdrawalRoutes(app) {
     const enteredIban = String(ctx.body.iban || '').trim();
     const iban = enteredIban ? normalizeAngolaIban(enteredIban) : user.withdrawalIban;
     if (!iban) throw new HttpError(400, 'Indique um IBAN angolano válido (AO06 seguido de 21 dígitos).', 'INVALID_IBAN');
-    if (enteredIban) user.withdrawalIban = iban;
+    if (enteredIban) {
+      const ibanTaken = store.state.users.some(
+        (u) => u.id !== user.id && String(u.withdrawalIban || '').replace(/\s+/g, '').toUpperCase() === iban,
+      );
+      if (ibanTaken) {
+        throw new HttpError(409, 'Já existe uma conta com este IBAN.', 'IBAN_TAKEN');
+      }
+      user.withdrawalIban = iban;
+    }
 
     const grossAmount = Number(amount.toFixed(2));
     const feeAmount = Number((grossAmount * WITHDRAWAL_FEE_RATE).toFixed(2));

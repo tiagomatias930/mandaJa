@@ -228,7 +228,7 @@ module.exports = function registerUserRoutes(app) {
   app.put('/api/me/profile', async (ctx) => {
     const user = requireUser(ctx);
     const name = String(ctx.body.name || '').trim();
-    const phone = String(ctx.body.phone || '').trim();
+    const phone = String(ctx.body.phone || '').replace(/\s+/g, '');
     const email = String(ctx.body.email || '').trim().toLowerCase();
 
     if (name.length < 2 || name.length > 80) throw new HttpError(400, 'Nome inválido.', 'INVALID_NAME');
@@ -236,6 +236,9 @@ module.exports = function registerUserRoutes(app) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Email inválido.', 'INVALID_EMAIL');
     if (store.state.users.some((u) => u.email === email && u.id !== user.id)) {
       throw new HttpError(409, 'Já existe uma conta com este email.', 'EMAIL_TAKEN');
+    }
+    if (store.state.users.some((u) => u.id !== user.id && String(u.phone || '').replace(/\s+/g, '') === phone)) {
+      throw new HttpError(409, 'Já existe uma conta com este número de telefone.', 'PHONE_TAKEN');
     }
 
     user.name = name;

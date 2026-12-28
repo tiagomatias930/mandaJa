@@ -5,7 +5,7 @@ const store = require('../store');
 const config = require('../config');
 const { hashPassword, verifyPassword, signToken, sessionCookieHeader, HttpError, requireUser } = require('../auth');
 const notifications = require('../notifications');
-const { maskIban } = require('../withdrawals');
+const { maskIban, normalizeAngolaIban } = require('../withdrawals');
 
 function publicUser(user) {
   return {
@@ -79,8 +79,9 @@ module.exports = function registerAuthRoutes(app) {
   app.post('/api/auth/register', async ({ body }) => {
     const name = String(body.name || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
-    const phone = String(body.phone || '').trim();
-    const withdrawalIban = String(body.withdrawalIban || '').replace(/\s+/g, '').toUpperCase() || null;
+    const phone = String(body.phone || '').replace(/\s+/g, '');
+    const rawIban = String(body.withdrawalIban || '').trim();
+    const withdrawalIban = rawIban ? normalizeAngolaIban(rawIban) : null;
     const password = String(body.password || '');
 
     if (String(body.acceptTerms) !== 'true') {
@@ -90,20 +91,39 @@ module.exports = function registerAuthRoutes(app) {
     if (name.length < 2) throw new HttpError(400, 'Informe o seu nome.', 'INVALID_NAME');
     if (!validEmail(email)) throw new HttpError(400, 'Email inválido.', 'INVALID_EMAIL');
     if (!/^9\d{8}$/.test(phone)) throw new HttpError(400, 'O número deve ter 9 dígitos e começar por 9.', 'INVALID_PHONE');
+    if (rawIban && !withdrawalIban) {
+      throw new HttpError(400, 'Indique um IBAN angolano válido (AO06 seguido de 21 dígitos).', 'INVALID_IBAN');
+    }
     if (password.length < 6) throw new HttpError(400, 'A palavra-passe deve ter pelo menos 6 caracteres.', 'INVALID_PASSWORD');
     if (!config.resend.apiKey) {
       throw new HttpError(503, 'A confirmação por e-mail ainda não está configurada. Contacte o suporte.', 'EMAIL_DELIVERY_NOT_CONFIGURED');
     }
     const existing = store.state.users.find((u) => u.email === email);
-    if (existing && existing.emailVerified === false) {
+    if (existing && existing.emailVerified !== false) {
+      throw new HttpError(409, 'Já existe uma conta com este email.', 'EMAIL_TAKEN');
+    }
+    const excludeUserId = existing ? existing.id : null;
+    const phoneTaken = store.state.users.some(
+      (u) => u.id !== excludeUserId && String(u.phone || '').replace(/\s+/g, '') === phone,
+    );
+    if (phoneTaken) {
+      throw new HttpError(409, 'Já existe uma conta com este número de telefone.', 'PHONE_TAKEN');
+    }
+    if (withdrawalIban) {
+      const ibanTaken = store.state.users.some(
+        (u) => u.id !== excludeUserId && String(u.withdrawalIban || '').replace(/\s+/g, '').toUpperCase() === withdrawalIban,
+      );
+      if (ibanTaken) {
+        throw new HttpError(409, 'Já existe uma conta com este IBAN.', 'IBAN_TAKEN');
+      }
+    }
+    if (existing) {
+      existing.phone = phone;
       if (withdrawalIban) existing.withdrawalIban = withdrawalIban;
       const limitMessage = tooManyOtpEmails(existing);
       if (limitMessage) throw new HttpError(429, limitMessage, 'OTP_RESEND_LIMIT');
       await sendOtp(existing);
       return { status: 200, body: { requiresVerification: true, email, message: 'Enviámos um código de confirmação para o seu e-mail.' } };
-    }
-    if (existing) {
-      throw new HttpError(409, 'Já existe uma conta com este email.', 'EMAIL_TAKEN');
     }
 
     const user = {

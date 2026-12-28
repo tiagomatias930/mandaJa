@@ -263,6 +263,7 @@ function clearSessionState() {
   state.token = null;
   state.me = null;
   state.justRegistered = false;
+  state.verificationEmail = '';
   localStorage.removeItem(TOKEN_KEY);
 }
 
@@ -366,7 +367,42 @@ async function resumeSession() {
 }
 
 /* ---------------- Autenticação ---------------- */
+function setAuthMode(mode) {
+  const registering = mode === 'register';
+  state.verificationEmail = '';
+  $$('.tab').forEach((tab) => {
+    const active = tab.dataset.tab === mode;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+  });
+  $('#login-form').hidden = registering;
+  $('#register-form').hidden = !registering;
+  $('#email-verification-form').hidden = true;
+  if ($('#email-verification-form').elements.code) {
+    $('#email-verification-form').elements.code.value = '';
+  }
+  $('#forgot-password-form').hidden = true;
+  $('#verify-reset-code-form').hidden = true;
+  $('#reset-password-form').hidden = true;
+  $('.tabs').hidden = false;
+  $('.auth-switch-copy').hidden = false;
+  $('#auth-title').textContent = registering ? 'Crie a sua conta' : 'Bem-vindo de volta';
+  $('#auth-description').textContent = registering
+    ? 'Comece hoje a organizar a sua poupança e os seus objetivos.'
+    : 'Entre na sua conta para continuar a construir os seus planos.';
+  $('#auth-hint').hidden = false;
+  $('#auth-error').hidden = true;
+  $('#auth-hint').textContent = registering
+    ? 'O número deve ter 9 dígitos e começar por 9.'
+    : 'Os seus dados são protegidos e usados apenas para gerir a sua conta.';
+  $('#auth-switch-prompt').textContent = registering ? 'Já tem conta?' : 'Ainda não tem conta?';
+  const switchButton = $('[data-auth-switch]');
+  switchButton.dataset.authSwitch = registering ? 'login' : 'register';
+  switchButton.textContent = registering ? 'Entrar' : 'Criar conta';
+}
+
 function showAuth(message) {
+  setAuthMode('login');
   $('#app-screen').hidden = true;
   $('#auth-screen').hidden = false;
   if (message) showAuthError(message);
@@ -1144,36 +1180,6 @@ function bindSchedulePickers() {
 function bind() {
   bindAmountInputs();
 
-  const setAuthMode = (mode) => {
-    const registering = mode === 'register';
-    $$('.tab').forEach((tab) => {
-      const active = tab.dataset.tab === mode;
-      tab.classList.toggle('active', active);
-      tab.setAttribute('aria-selected', String(active));
-    });
-    $('#login-form').hidden = registering;
-    $('#register-form').hidden = !registering;
-    $('#email-verification-form').hidden = true;
-    $('#forgot-password-form').hidden = true;
-    $('#verify-reset-code-form').hidden = true;
-    $('#reset-password-form').hidden = true;
-    $('.tabs').hidden = false;
-    $('.auth-switch-copy').hidden = false;
-    $('#auth-title').textContent = registering ? 'Crie a sua conta' : 'Bem-vindo de volta';
-    $('#auth-description').textContent = registering
-      ? 'Comece hoje a organizar a sua poupança e os seus objetivos.'
-      : 'Entre na sua conta para continuar a construir os seus planos.';
-    $('#auth-hint').hidden = false;
-    $('#auth-error').hidden = true;
-    $('#auth-hint').textContent = registering
-      ? 'O número deve ter 9 dígitos e começar por 9.'
-      : 'Os seus dados são protegidos e usados apenas para gerir a sua conta.';
-    $('#auth-switch-prompt').textContent = registering ? 'Já tem conta?' : 'Ainda não tem conta?';
-    const switchButton = $('[data-auth-switch]');
-    switchButton.dataset.authSwitch = registering ? 'login' : 'register';
-    switchButton.textContent = registering ? 'Entrar' : 'Criar conta';
-  };
-
   $$('.tab').forEach((tab) => tab.addEventListener('click', () => setAuthMode(tab.dataset.tab)));
   $('[data-auth-switch]').addEventListener('click', (event) => setAuthMode(event.currentTarget.dataset.authSwitch));
 
@@ -1320,6 +1326,9 @@ function bind() {
       state.token = result.accessToken || result.token;
       localStorage.setItem(TOKEN_KEY, state.token);
       state.justRegistered = true;
+      state.verificationEmail = '';
+      form.reset();
+      setAuthMode('login');
       await loadMe();
     } catch (error) {
       showAuthError(error.message);
