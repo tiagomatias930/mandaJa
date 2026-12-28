@@ -362,9 +362,9 @@ export default function AdminApp() {
     reader.readAsDataURL(file);
   };
 
-  const openProof = async (withdrawalId) => {
+  const openProofFromUrl = async (endpoint) => {
     try {
-      const data = await api(`/api/withdrawals/${encodeURIComponent(withdrawalId)}/proof`);
+      const data = await api(endpoint);
       const proof = data?.proof;
       if (!proof?.dataUrl) throw new Error('Comprovativo indisponível.');
       const res = await fetch(proof.dataUrl);
@@ -384,6 +384,9 @@ export default function AdminApp() {
       showToast(error.message || 'Erro ao abrir comprovativo.', 'error');
     }
   };
+
+  const openProof = (withdrawalId) => openProofFromUrl(`/api/withdrawals/${encodeURIComponent(withdrawalId)}/proof`);
+  const openDepositProof = (depositId) => openProofFromUrl(`/api/deposits/${encodeURIComponent(depositId)}/proof`);
 
   const copyText = async (value, label) => {
     if (!value) return;
@@ -427,7 +430,7 @@ export default function AdminApp() {
           method: 'PATCH',
           body: { status: decisionModal.status, reason: text },
         });
-        showToast(decisionModal.status === 'accepted' ? 'Depósito e-Kwanza confirmado.' : 'Depósito recusado.');
+        showToast(decisionModal.status === 'accepted' ? 'Depósito confirmado e comprovativo removido.' : 'Depósito recusado.');
       } else if (decisionModal.kind === 'ticket') {
         await api(`/api/admin/schedule-tickets/${encodeURIComponent(decisionModal.id)}`, {
           method: 'PATCH',
@@ -1057,6 +1060,7 @@ export default function AdminApp() {
                       <th>Utilizador</th>
                       <th>Método</th>
                       <th>Valor</th>
+                      <th>Comprovativo</th>
                       <th>Estado</th>
                       <th>Data</th>
                       <th>Acções</th>
@@ -1064,13 +1068,29 @@ export default function AdminApp() {
                   </thead>
                   <tbody>
                     {filteredDeposits.length === 0 ? (
-                      <tr><td colSpan={7} className="adm-empty">Sem depósitos registados.</td></tr>
+                      <tr><td colSpan={8} className="adm-empty">Sem depósitos registados.</td></tr>
                     ) : filteredDeposits.map((d) => (
                       <tr key={d.id || d.referenceId}>
                         <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>{d.referenceId}</td>
                         <td>{d.userName}</td>
-                        <td>{d.processor === 'e-kwanza' || d.method === 'e-kwanza-qr' ? 'e-Kwanza QR' : 'WiPay'}</td>
+                        <td>{d.processor === 'e-kwanza' || d.method === 'e-kwanza-qr' ? 'Entidade / Ref.' : 'WiPay'}</td>
                         <td><strong>{fmtAOA(d.amount)}</strong></td>
+                        <td>
+                          {d.hasProof ? (
+                            <button
+                              type="button"
+                              className="orc-btn-soft"
+                              style={{ padding: '5px 10px', fontSize: 12 }}
+                              onClick={() => openDepositProof(d.id)}
+                            >
+                              Ver comprovativo
+                            </button>
+                          ) : d.proofDeleted ? (
+                            <span style={{ color: '#8b93a5', fontSize: 12 }}>Removido</span>
+                          ) : (
+                            <span style={{ color: '#8b93a5', fontSize: 12 }}>Não enviado</span>
+                          )}
+                        </td>
                         <td>
                           <span className={`orc-pill ${pillToneForStatus(d.status)}`}>
                             {STATUS_LABELS[d.status] || d.status}
@@ -1090,9 +1110,9 @@ export default function AdminApp() {
                                   id: d.id,
                                   status: 'accepted',
                                   title: `Confirmar depósito ${d.referenceId}`,
-                                  description: `Confirma que recebeu ${fmtAOA(d.amount)} de ${d.userName} via e-Kwanza QR?`,
+                                  description: `Confirma que recebeu ${fmtAOA(d.amount)} de ${d.userName}? O comprovativo será apagado da base de dados para libertar espaço.`,
                                   label: 'Observação (opcional)',
-                                  placeholder: 'Ex.: Comprovativo e-Kwanza verificado',
+                                  placeholder: 'Ex.: Comprovativo verificado',
                                   confirmText: 'Confirmar depósito',
                                   danger: false,
                                 })}

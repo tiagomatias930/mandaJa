@@ -141,11 +141,20 @@ module.exports = function registerAdminRoutes(app) {
       body: {
         deposits: [...store.state.deposits]
           .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-          .map((d) => ({
-            ...d,
-            amount: Number(d.amount),
-            userName: store.state.users.find((u) => u.id === d.userId)?.name || '—',
-          })),
+          .map((d) => {
+            const { proof, ...safe } = d;
+            const hasProof = Boolean(proof?.dataUrl);
+            return {
+              ...safe,
+              amount: Number(d.amount),
+              userName: store.state.users.find((u) => u.id === d.userId)?.name || '—',
+              hasProof,
+              proofName: hasProof ? (proof.name || 'comprovativo') : null,
+              proofType: hasProof ? (proof.type || null) : null,
+              proofUrl: hasProof ? `/api/deposits/${d.id}/proof` : null,
+              proofDeleted: Boolean(d.proofDeletedAt),
+            };
+          }),
       },
     };
   });
@@ -162,7 +171,7 @@ module.exports = function registerAdminRoutes(app) {
       throw new HttpError(400, 'Estado inválido. Use accepted ou rejected.', 'INVALID_STATUS');
     }
     const reason = String(ctx.body?.reason || '').trim().slice(0, 300)
-      || (status === 'accepted' ? 'Confirmado via e-Kwanza QR' : 'Pagamento não identificado no e-Kwanza');
+      || (status === 'accepted' ? 'Confirmado com comprovativo (Entidade/Referência)' : 'Pagamento não identificado');
     const result = applyResult({
       reference_id: deposit.referenceId,
       status,
@@ -171,12 +180,24 @@ module.exports = function registerAdminRoutes(app) {
       status_datetime: new Date().toISOString(),
     });
     if (!result.found) throw new HttpError(404, 'Depósito não encontrado.', 'DEPOSIT_NOT_FOUND');
+    if (status === 'accepted' && result.deposit.proof) {
+      delete result.deposit.proof;
+      result.deposit.proofDeletedAt = new Date().toISOString();
+      store.save();
+    }
+    const { proof, ...safeDeposit } = result.deposit;
+    const hasProof = Boolean(proof?.dataUrl);
     return {
       body: {
         deposit: {
-          ...result.deposit,
+          ...safeDeposit,
           amount: Number(result.deposit.amount),
           userName: store.state.users.find((u) => u.id === result.deposit.userId)?.name || '—',
+          hasProof,
+          proofName: hasProof ? (proof.name || 'comprovativo') : null,
+          proofType: hasProof ? (proof.type || null) : null,
+          proofUrl: hasProof ? `/api/deposits/${result.deposit.id}/proof` : null,
+          proofDeleted: Boolean(result.deposit.proofDeletedAt),
         },
       },
     };

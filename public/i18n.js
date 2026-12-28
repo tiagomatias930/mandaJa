@@ -103,8 +103,8 @@
       'dep.generalSavings': 'Poupança geral',
       'dep.phone': 'Telemóvel associado',
       'dep.dailyLimit': 'Limite diário',
-      'dep.submit': 'Gerar código QR',
-      'dep.note': 'O pagamento é feito por leitura de código QR (limite diário de 25.000 AOA). O saldo é actualizado após confirmação.',
+      'dep.submit': 'Ver dados de pagamento',
+      'dep.note': 'O pagamento é feito por Entidade e Referência (limite diário de 25.000 AOA). Após pagar, envie o comprovativo para confirmação.',
 
       // Statement
       'st.title': 'Extrato',
@@ -353,8 +353,8 @@
       'dep.generalSavings': 'General savings',
       'dep.phone': 'Linked phone number',
       'dep.dailyLimit': 'Daily limit',
-      'dep.submit': 'Generate QR code',
-      'dep.note': 'Payment is made by scanning the QR code (daily limit of 25,000 AOA). Your balance updates after confirmation.',
+      'dep.submit': 'View payment details',
+      'dep.note': 'Payment is made by Entity and Reference (daily limit of 25,000 AOA). After paying, upload the receipt for confirmation.',
 
       // Statement
       'st.title': 'Statement',

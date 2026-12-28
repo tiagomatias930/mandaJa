@@ -974,26 +974,85 @@ function go(screen) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-/* ---------------- Depósito (e-Kwanza QR) ---------------- */
+/* ---------------- Depósito (Entidade e Referência + Comprovativo) ---------------- */
 function resetDepositQrPanel() {
+  state.activeDepositId = null;
+  state.pendingDepositProof = null;
   const formPanel = $('#deposit-form-panel');
   const qrPanel = $('#ekwanza-qr-panel');
   if (formPanel) formPanel.hidden = false;
   if (qrPanel) qrPanel.hidden = true;
+  const input = $('#deposit-proof-input');
+  if (input) input.value = '';
+  const status = $('#deposit-proof-status');
+  if (status) { status.hidden = true; status.textContent = ''; status.style.color = ''; }
+  const uploadBtn = $('#deposit-proof-upload-btn');
+  if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.textContent = 'Enviar comprovativo'; }
 }
 
 function showDepositQrPanel(result) {
+  state.activeDepositId = result.id || result.referenceId || null;
+  state.pendingDepositProof = null;
   const formPanel = $('#deposit-form-panel');
   const qrPanel = $('#ekwanza-qr-panel');
   if (formPanel) formPanel.hidden = true;
   if (qrPanel) qrPanel.hidden = false;
-  const img = $('#ekwanza-qr-img');
-  if (img) img.src = result.qrCodeUrl || '/ekwanza-qr.png';
+  const entityEl = $('#ekwanza-entity');
+  if (entityEl) entityEl.textContent = result.entity || state.me?.depositEntity || '10116';
+  const payRefEl = $('#ekwanza-payment-ref');
+  if (payRefEl) payRefEl.textContent = result.paymentReference || state.me?.depositReference || '975936506';
   const amountEl = $('#ekwanza-qr-amount');
   if (amountEl) amountEl.textContent = `${money(result.amount)} AOA`;
   const refEl = $('#ekwanza-qr-ref');
   if (refEl) refEl.textContent = result.referenceId || '—';
+  const input = $('#deposit-proof-input');
+  if (input) input.value = '';
+  const status = $('#deposit-proof-status');
+  if (status) { status.hidden = true; status.textContent = ''; status.style.color = ''; }
+  const uploadBtn = $('#deposit-proof-upload-btn');
+  if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.textContent = 'Enviar comprovativo'; }
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function uploadDepositProof() {
+  const depositId = state.activeDepositId;
+  const proof = state.pendingDepositProof;
+  if (!depositId) {
+    toast('Crie primeiro um pedido de depósito.', 'error');
+    return;
+  }
+  if (!proof) {
+    toast('Seleccione primeiro o ficheiro do comprovativo.', 'error');
+    return;
+  }
+  const btn = $('#deposit-proof-upload-btn');
+  const status = $('#deposit-proof-status');
+  if (btn) btn.disabled = true;
+  loading(true);
+  try {
+    await api(`/api/deposits/${encodeURIComponent(depositId)}/proof`, {
+      method: 'POST',
+      body: { proof },
+    });
+    if (status) {
+      status.hidden = false;
+      status.style.color = '#15803d';
+      status.textContent = `Comprovativo "${proof.name}" enviado com sucesso. Aguarde a confirmação do administrador.`;
+    }
+    if (btn) btn.textContent = 'Comprovativo enviado ✓';
+    toast('Comprovativo enviado com sucesso!', 'ok');
+    loadMe().catch(() => {});
+  } catch (error) {
+    if (status) {
+      status.hidden = false;
+      status.style.color = '#b91c1c';
+      status.textContent = error.message || 'Erro ao enviar comprovativo.';
+    }
+    if (btn) btn.disabled = false;
+    toast(error.message || 'Erro ao enviar comprovativo.', 'error');
+  } finally {
+    loading(false);
+  }
 }
 
 async function doDeposit() {
@@ -1359,16 +1418,52 @@ function bind() {
     $$('.amount-chips button').forEach((b) => b.classList.toggle('active', b === btn));
   }));
   $('#deposit-btn').addEventListener('click', doDeposit);
-  $('#ekwanza-copy-ref')?.addEventListener('click', async () => {
-    const ref = $('#ekwanza-qr-ref')?.textContent?.trim();
-    if (!ref || ref === '—') return;
+  const copyDepositValue = async (selector, label) => {
+    const val = $(selector)?.textContent?.trim();
+    if (!val || val === '—') return;
     try {
-      await navigator.clipboard.writeText(ref);
-      toast('Referência copiada.', 'ok');
+      await navigator.clipboard.writeText(val);
+      toast(`${label} copiada.`, 'ok');
     } catch {
-      toast(`Referência: ${ref}`, 'ok');
+      toast(`${label}: ${val}`, 'ok');
     }
+  };
+  $('#ekwanza-copy-entity')?.addEventListener('click', () => copyDepositValue('#ekwanza-entity', 'Entidade'));
+  $('#ekwanza-copy-payment-ref')?.addEventListener('click', () => copyDepositValue('#ekwanza-payment-ref', 'Referência'));
+  $('#ekwanza-copy-ref')?.addEventListener('click', () => copyDepositValue('#ekwanza-qr-ref', 'ID do pedido'));
+  $('#deposit-proof-input')?.addEventListener('change', (event) => {
+    const file = event.target.files?.[0];
+    const status = $('#deposit-proof-status');
+    const uploadBtn = $('#deposit-proof-upload-btn');
+    state.pendingDepositProof = null;
+    if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.textContent = 'Enviar comprovativo'; }
+    if (!file) {
+      if (status) status.hidden = true;
+      return;
+    }
+    const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'application/pdf'];
+    if (!allowed.includes(file.type)) {
+      if (status) { status.hidden = false; status.style.color = '#b91c1c'; status.textContent = 'Formato inválido. Use PNG, JPG, WEBP ou PDF.'; }
+      event.target.value = '';
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      if (status) { status.hidden = false; status.style.color = '#b91c1c'; status.textContent = 'O ficheiro deve ter no máximo 3 MB.'; }
+      event.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.pendingDepositProof = { name: file.name, type: file.type, size: file.size, dataUrl: String(reader.result || '') };
+      if (status) { status.hidden = false; status.style.color = '#0b3b60'; status.textContent = `Ficheiro pronto: ${file.name}`; }
+      if (uploadBtn) uploadBtn.disabled = false;
+    };
+    reader.onerror = () => {
+      if (status) { status.hidden = false; status.style.color = '#b91c1c'; status.textContent = 'Não foi possível ler o ficheiro.'; }
+    };
+    reader.readAsDataURL(file);
   });
+  $('#deposit-proof-upload-btn')?.addEventListener('click', uploadDepositProof);
   $('#ekwanza-done-btn')?.addEventListener('click', () => {
     resetDepositQrPanel();
     loadMe().catch(() => {});

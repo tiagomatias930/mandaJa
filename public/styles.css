@@ -260,6 +260,12 @@ button:disabled { cursor: not-allowed; }
 .ekwanza-qr-frame { display: inline-flex; align-items: center; justify-content: center; padding: 14px; border-radius: 18px; border: 1.5px solid var(--line); background: #fff; box-shadow: 0 10px 26px rgba(15, 23, 42, .06); margin: 4px auto 14px; }
 .ekwanza-qr-img { width: 220px; max-width: 100%; height: auto; display: block; border-radius: 8px; }
 .ekwanza-qr-meta { text-align: left; margin-bottom: 12px; }
+.ekwanza-pay-details { display: grid; gap: 10px; margin: 4px 0 14px; text-align: left; }
+.ekwanza-pay-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 14px; border: 1.5px solid rgba(11, 59, 96, .16); background: #f4f8fd; }
+.ekwanza-pay-label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.ekwanza-pay-value { font-family: monospace; font-size: 20px; font-weight: 900; color: #0b3b60; letter-spacing: .04em; }
+.deposit-proof-box { text-align: left; padding: 14px; margin: 0 0 14px; border-radius: 14px; border: 1.5px dashed var(--line); background: #fafcff; display: grid; gap: 10px; }
+.deposit-proof-input { width: 100%; font-size: 13px; }
 .ekwanza-ref-row { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .ekwanza-steps { text-align: left; margin: 0 0 16px; padding-left: 18px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
 .ekwanza-steps li { margin-bottom: 4px; }

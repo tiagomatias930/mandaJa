@@ -341,7 +341,7 @@
         </div>
         <div class="info-row">
           <span data-i18n="dep.method">Método de pagamento</span>
-          <strong>MandaJá · QR Code</strong>
+          <strong>Entidade e Referência</strong>
         </div>
         <div class="info-row">
           <span data-i18n="dep.dailyLimit">Limite diário</span>
@@ -353,18 +353,31 @@
           <span data-i18n="dep.phone">Telemóvel associado</span>
           <strong id="deposit-phone">—</strong>
         </div>
-        <button id="deposit-btn" class="btn primary wide" data-i18n="dep.submit">Gerar código QR</button>
-        <p class="fine-print" data-i18n="dep.note">O pagamento é feito por leitura de código QR (limite diário de 25.000 AOA). O saldo é actualizado após confirmação.</p>
+        <button id="deposit-btn" class="btn primary wide" data-i18n="dep.submit">Ver dados de pagamento</button>
+        <p class="fine-print" data-i18n="dep.note">O pagamento é feito por Entidade e Referência (limite diário de 25.000 AOA). Após pagar, envie o comprovativo para confirmação.</p>
       </div>
 
       <div id="ekwanza-qr-panel" class="panel ekwanza-qr-card" hidden>
         <div class="ekwanza-qr-head">
-          <span class="ekwanza-badge">MandaJá · QR Code</span>
-          <h3>Digitalize para pagar</h3>
-          <p class="muted">Leia o código QR abaixo e efectue o pagamento do valor exacto.</p>
+          <span class="ekwanza-badge">MandaJá · Entidade e Referência</span>
+          <h3>Efectue o pagamento</h3>
+          <p class="muted">Use a entidade e referência abaixo (ou o código QR) para pagar o valor exacto e depois envie o comprovativo.</p>
         </div>
-        <div class="ekwanza-qr-frame">
-          <img id="ekwanza-qr-img" class="ekwanza-qr-img" src="/ekwanza-qr.png" alt="Código QR para depósito MandaJá">
+        <div class="ekwanza-pay-details">
+          <div class="ekwanza-pay-item">
+            <span class="ekwanza-pay-label">Entidade</span>
+            <div class="ekwanza-ref-row">
+              <strong id="ekwanza-entity" class="ekwanza-pay-value">10116</strong>
+              <button type="button" id="ekwanza-copy-entity" class="btn ghost small">Copiar</button>
+            </div>
+          </div>
+          <div class="ekwanza-pay-item">
+            <span class="ekwanza-pay-label">Referência</span>
+            <div class="ekwanza-ref-row">
+              <strong id="ekwanza-payment-ref" class="ekwanza-pay-value">975936506</strong>
+              <button type="button" id="ekwanza-copy-payment-ref" class="btn ghost small">Copiar</button>
+            </div>
+          </div>
         </div>
         <div class="ekwanza-qr-meta">
           <div class="info-row">
@@ -372,21 +385,27 @@
             <strong id="ekwanza-qr-amount">0,00 AOA</strong>
           </div>
           <div class="info-row">
-            <span>Referência do depósito</span>
+            <span>ID do pedido</span>
             <div class="ekwanza-ref-row">
               <strong id="ekwanza-qr-ref" style="font-family:monospace;">—</strong>
               <button type="button" id="ekwanza-copy-ref" class="btn ghost small">Copiar</button>
             </div>
           </div>
         </div>
+        <div class="deposit-proof-box">
+          <label class="field-label" for="deposit-proof-input">Comprovativo de pagamento (PNG, JPG, WEBP ou PDF · máx. 3 MB)</label>
+          <input id="deposit-proof-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" class="deposit-proof-input">
+          <p id="deposit-proof-status" class="fine-print" hidden></p>
+          <button type="button" id="deposit-proof-upload-btn" class="btn primary wide" disabled>Enviar comprovativo</button>
+        </div>
         <ol class="ekwanza-steps">
-          <li>Abra a sua aplicação de pagamento no telemóvel.</li>
-          <li>Seleccione <strong>Pagar por QR Code</strong> e aponte para o código acima.</li>
-          <li>Confirme o valor exacto indicado acima e conclua o pagamento.</li>
-          <li>O seu depósito ficará como <strong>pendente</strong> até confirmação.</li>
+          <li>Abra a sua aplicação bancária ou <strong>Multicaixa Express</strong> e escolha <strong>Pagamento por Referência</strong>.</li>
+          <li>Introduza a <strong>Entidade 10116</strong>, a <strong>Referência 975936506</strong> e o valor exacto indicado acima.</li>
+          <li>Após concluir o pagamento, faça o <strong>upload do comprovativo</strong> acima.</li>
+          <li>Quando o administrador confirmar, o seu saldo será actualizado e o comprovativo será removido.</li>
         </ol>
         <div class="ekwanza-actions">
-          <button type="button" id="ekwanza-done-btn" class="btn primary wide">Já paguei · Ver extrato</button>
+          <button type="button" id="ekwanza-done-btn" class="btn secondary wide">Ver extrato</button>
           <button type="button" id="ekwanza-reset-btn" class="btn ghost wide">Novo depósito</button>
         </div>
       </div>
