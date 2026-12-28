@@ -975,6 +975,29 @@ function go(screen) {
 }
 
 /* ---------------- Depósito (Entidade e Referência + Comprovativo) ---------------- */
+function formatMcxRef(value) {
+  const digits = String(value || '').replace(/\D/g, '');
+  if (digits.length === 9) return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6, 9)}`;
+  return String(value || '').trim();
+}
+
+function resetDepositProofUi() {
+  const input = $('#deposit-proof-input');
+  if (input) input.value = '';
+  const dropzone = $('#deposit-proof-dropzone');
+  if (dropzone) dropzone.classList.remove('has-file');
+  const title = $('#deposit-proof-title');
+  if (title) title.textContent = 'Escolher ficheiro do comprovativo';
+  const meta = $('#deposit-proof-meta');
+  if (meta) meta.textContent = 'PNG, JPG, WEBP ou PDF · máx. 3 MB';
+  const chip = dropzone?.querySelector('.deposit-proof-chip');
+  if (chip) chip.textContent = 'Procurar';
+  const status = $('#deposit-proof-status');
+  if (status) { status.hidden = true; status.textContent = ''; status.style.color = ''; }
+  const uploadBtn = $('#deposit-proof-upload-btn');
+  if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.textContent = 'Enviar comprovativo'; }
+}
+
 function resetDepositQrPanel() {
   state.activeDepositId = null;
   state.pendingDepositProof = null;
@@ -982,12 +1005,7 @@ function resetDepositQrPanel() {
   const qrPanel = $('#ekwanza-qr-panel');
   if (formPanel) formPanel.hidden = false;
   if (qrPanel) qrPanel.hidden = true;
-  const input = $('#deposit-proof-input');
-  if (input) input.value = '';
-  const status = $('#deposit-proof-status');
-  if (status) { status.hidden = true; status.textContent = ''; status.style.color = ''; }
-  const uploadBtn = $('#deposit-proof-upload-btn');
-  if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.textContent = 'Enviar comprovativo'; }
+  resetDepositProofUi();
 }
 
 function showDepositQrPanel(result) {
@@ -997,20 +1015,17 @@ function showDepositQrPanel(result) {
   const qrPanel = $('#ekwanza-qr-panel');
   if (formPanel) formPanel.hidden = true;
   if (qrPanel) qrPanel.hidden = false;
+  const img = $('#ekwanza-qr-img');
+  if (img) img.src = result.qrCodeUrl || '/ekwanza-qr.png';
   const entityEl = $('#ekwanza-entity');
   if (entityEl) entityEl.textContent = result.entity || state.me?.depositEntity || '10116';
   const payRefEl = $('#ekwanza-payment-ref');
-  if (payRefEl) payRefEl.textContent = result.paymentReference || state.me?.depositReference || '975936506';
+  if (payRefEl) payRefEl.textContent = formatMcxRef(result.paymentReference || state.me?.depositReference || '975936506');
   const amountEl = $('#ekwanza-qr-amount');
   if (amountEl) amountEl.textContent = `${money(result.amount)} AOA`;
   const refEl = $('#ekwanza-qr-ref');
   if (refEl) refEl.textContent = result.referenceId || '—';
-  const input = $('#deposit-proof-input');
-  if (input) input.value = '';
-  const status = $('#deposit-proof-status');
-  if (status) { status.hidden = true; status.textContent = ''; status.style.color = ''; }
-  const uploadBtn = $('#deposit-proof-upload-btn');
-  if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.textContent = 'Enviar comprovativo'; }
+  resetDepositProofUi();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -1418,9 +1433,10 @@ function bind() {
     $$('.amount-chips button').forEach((b) => b.classList.toggle('active', b === btn));
   }));
   $('#deposit-btn').addEventListener('click', doDeposit);
-  const copyDepositValue = async (selector, label) => {
-    const val = $(selector)?.textContent?.trim();
+  const copyDepositValue = async (selector, label, { stripSpaces = false } = {}) => {
+    let val = $(selector)?.textContent?.trim();
     if (!val || val === '—') return;
+    if (stripSpaces) val = val.replace(/\s+/g, '');
     try {
       await navigator.clipboard.writeText(val);
       toast(`${label} copiada.`, 'ok');
@@ -1428,37 +1444,46 @@ function bind() {
       toast(`${label}: ${val}`, 'ok');
     }
   };
-  $('#ekwanza-copy-entity')?.addEventListener('click', () => copyDepositValue('#ekwanza-entity', 'Entidade'));
-  $('#ekwanza-copy-payment-ref')?.addEventListener('click', () => copyDepositValue('#ekwanza-payment-ref', 'Referência'));
+  $('#ekwanza-copy-entity')?.addEventListener('click', () => copyDepositValue('#ekwanza-entity', 'Entidade', { stripSpaces: true }));
+  $('#ekwanza-copy-payment-ref')?.addEventListener('click', () => copyDepositValue('#ekwanza-payment-ref', 'Referência', { stripSpaces: true }));
   $('#ekwanza-copy-ref')?.addEventListener('click', () => copyDepositValue('#ekwanza-qr-ref', 'ID do pedido'));
   $('#deposit-proof-input')?.addEventListener('change', (event) => {
     const file = event.target.files?.[0];
     const status = $('#deposit-proof-status');
     const uploadBtn = $('#deposit-proof-upload-btn');
+    const dropzone = $('#deposit-proof-dropzone');
+    const title = $('#deposit-proof-title');
+    const meta = $('#deposit-proof-meta');
+    const chip = dropzone?.querySelector('.deposit-proof-chip');
     state.pendingDepositProof = null;
     if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.textContent = 'Enviar comprovativo'; }
     if (!file) {
-      if (status) status.hidden = true;
+      resetDepositProofUi();
       return;
     }
     const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'application/pdf'];
     if (!allowed.includes(file.type)) {
+      resetDepositProofUi();
       if (status) { status.hidden = false; status.style.color = '#b91c1c'; status.textContent = 'Formato inválido. Use PNG, JPG, WEBP ou PDF.'; }
-      event.target.value = '';
       return;
     }
     if (file.size > 3 * 1024 * 1024) {
+      resetDepositProofUi();
       if (status) { status.hidden = false; status.style.color = '#b91c1c'; status.textContent = 'O ficheiro deve ter no máximo 3 MB.'; }
-      event.target.value = '';
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       state.pendingDepositProof = { name: file.name, type: file.type, size: file.size, dataUrl: String(reader.result || '') };
-      if (status) { status.hidden = false; status.style.color = '#0b3b60'; status.textContent = `Ficheiro pronto: ${file.name}`; }
+      if (dropzone) dropzone.classList.add('has-file');
+      if (title) title.textContent = file.name;
+      if (meta) meta.textContent = `${(file.size / 1024).toFixed(0)} KB · Pronto para enviar`;
+      if (chip) chip.textContent = 'Trocar';
+      if (status) { status.hidden = true; status.textContent = ''; }
       if (uploadBtn) uploadBtn.disabled = false;
     };
     reader.onerror = () => {
+      resetDepositProofUi();
       if (status) { status.hidden = false; status.style.color = '#b91c1c'; status.textContent = 'Não foi possível ler o ficheiro.'; }
     };
     reader.readAsDataURL(file);

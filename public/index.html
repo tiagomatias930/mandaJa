@@ -359,23 +359,40 @@
 
       <div id="ekwanza-qr-panel" class="panel ekwanza-qr-card" hidden>
         <div class="ekwanza-qr-head">
-          <span class="ekwanza-badge">MandaJá · Entidade e Referência</span>
+          <span class="ekwanza-badge">MandaJá · Multicaixa / QR Code</span>
           <h3>Efectue o pagamento</h3>
-          <p class="muted">Use a entidade e referência abaixo (ou o código QR) para pagar o valor exacto e depois envie o comprovativo.</p>
+          <p class="muted">Digitalize o código QR ou pague por Entidade e Referência abaixo. Depois envie o comprovativo.</p>
         </div>
-        <div class="ekwanza-pay-details">
-          <div class="ekwanza-pay-item">
-            <span class="ekwanza-pay-label">Entidade</span>
-            <div class="ekwanza-ref-row">
-              <strong id="ekwanza-entity" class="ekwanza-pay-value">10116</strong>
-              <button type="button" id="ekwanza-copy-entity" class="btn ghost small">Copiar</button>
-            </div>
+        <div class="ekwanza-qr-frame">
+          <img id="ekwanza-qr-img" class="ekwanza-qr-img" src="/ekwanza-qr.png" alt="Código QR para depósito MandaJá">
+        </div>
+        <div class="mcx-ref-card" aria-label="Dados Multicaixa">
+          <div class="mcx-logo" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="44" height="44" fill="none">
+              <g transform="translate(32,32)">
+                <polygon points="0,-24 6,-15 0,-7 -6,-15" fill="#ea3323" stroke="#f7941d" stroke-width="2.5" stroke-linejoin="round" transform="rotate(0)"/>
+                <polygon points="0,-24 6,-15 0,-7 -6,-15" fill="#ea3323" stroke="#f7941d" stroke-width="2.5" stroke-linejoin="round" transform="rotate(45)"/>
+                <polygon points="0,-24 6,-15 0,-7 -6,-15" fill="#ea3323" stroke="#f7941d" stroke-width="2.5" stroke-linejoin="round" transform="rotate(90)"/>
+                <polygon points="0,-24 6,-15 0,-7 -6,-15" fill="#ea3323" stroke="#f7941d" stroke-width="2.5" stroke-linejoin="round" transform="rotate(135)"/>
+                <polygon points="0,-24 6,-15 0,-7 -6,-15" fill="#ea3323" stroke="#f7941d" stroke-width="2.5" stroke-linejoin="round" transform="rotate(180)"/>
+                <polygon points="0,-24 6,-15 0,-7 -6,-15" fill="#ea3323" stroke="#f7941d" stroke-width="2.5" stroke-linejoin="round" transform="rotate(225)"/>
+                <polygon points="0,-24 6,-15 0,-7 -6,-15" fill="#ea3323" stroke="#f7941d" stroke-width="2.5" stroke-linejoin="round" transform="rotate(270)"/>
+                <polygon points="0,-24 6,-15 0,-7 -6,-15" fill="#ea3323" stroke="#f7941d" stroke-width="2.5" stroke-linejoin="round" transform="rotate(315)"/>
+                <circle r="7" fill="#fff"/>
+              </g>
+            </svg>
+            <span class="mcx-logo-text">multicaixa</span>
           </div>
-          <div class="ekwanza-pay-item">
-            <span class="ekwanza-pay-label">Referência</span>
-            <div class="ekwanza-ref-row">
-              <strong id="ekwanza-payment-ref" class="ekwanza-pay-value">975936506</strong>
-              <button type="button" id="ekwanza-copy-payment-ref" class="btn ghost small">Copiar</button>
+          <div class="mcx-fields">
+            <div class="mcx-row">
+              <span class="mcx-label">Entidade</span>
+              <strong id="ekwanza-entity" class="mcx-value">10116</strong>
+              <button type="button" id="ekwanza-copy-entity" class="mcx-copy-btn" title="Copiar entidade" aria-label="Copiar entidade">Copiar</button>
+            </div>
+            <div class="mcx-row">
+              <span class="mcx-label">Referência</span>
+              <strong id="ekwanza-payment-ref" class="mcx-value">975 936 506</strong>
+              <button type="button" id="ekwanza-copy-payment-ref" class="mcx-copy-btn" title="Copiar referência" aria-label="Copiar referência">Copiar</button>
             </div>
           </div>
         </div>
@@ -393,16 +410,30 @@
           </div>
         </div>
         <div class="deposit-proof-box">
-          <label class="field-label" for="deposit-proof-input">Comprovativo de pagamento (PNG, JPG, WEBP ou PDF · máx. 3 MB)</label>
-          <input id="deposit-proof-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" class="deposit-proof-input">
-          <p id="deposit-proof-status" class="fine-print" hidden></p>
+          <span class="field-label" style="margin:0;">Comprovativo de pagamento</span>
+          <input id="deposit-proof-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" class="deposit-proof-input-hidden">
+          <label for="deposit-proof-input" class="deposit-proof-dropzone" id="deposit-proof-dropzone">
+            <span class="deposit-proof-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </span>
+            <span class="deposit-proof-copy">
+              <strong id="deposit-proof-title">Escolher ficheiro do comprovativo</strong>
+              <small id="deposit-proof-meta">PNG, JPG, WEBP ou PDF · máx. 3 MB</small>
+            </span>
+            <span class="deposit-proof-chip">Procurar</span>
+          </label>
+          <p id="deposit-proof-status" class="fine-print" style="margin:0;" hidden></p>
           <button type="button" id="deposit-proof-upload-btn" class="btn primary wide" disabled>Enviar comprovativo</button>
         </div>
         <ol class="ekwanza-steps">
-          <li>Abra a sua aplicação bancária ou <strong>Multicaixa Express</strong> e escolha <strong>Pagamento por Referência</strong>.</li>
-          <li>Introduza a <strong>Entidade 10116</strong>, a <strong>Referência 975936506</strong> e o valor exacto indicado acima.</li>
-          <li>Após concluir o pagamento, faça o <strong>upload do comprovativo</strong> acima.</li>
-          <li>Quando o administrador confirmar, o seu saldo será actualizado e o comprovativo será removido.</li>
+          <li>Digitalize o <strong>código QR</strong> acima ou use <strong>Pagamento por Referência</strong> no Multicaixa Express.</li>
+          <li>Se pagar por referência, use <strong>Entidade 10116</strong> e <strong>Referência 975 936 506</strong>.</li>
+          <li>Após concluir o pagamento, envie o <strong>comprovativo</strong> acima.</li>
+          <li>Quando o administrador confirmar, o saldo será actualizado e o comprovativo será removido.</li>
         </ol>
         <div class="ekwanza-actions">
           <button type="button" id="ekwanza-done-btn" class="btn secondary wide">Ver extrato</button>
