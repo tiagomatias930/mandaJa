@@ -359,16 +359,15 @@
 
       <div id="ekwanza-qr-panel" class="panel ekwanza-qr-card" hidden>
         <div class="ekwanza-qr-head">
-          <span class="ekwanza-badge">MandaJá · Multicaixa / QR Code</span>
           <h3>Efectue o pagamento</h3>
-          <p class="muted">Digitalize o código QR ou pague por Entidade e Referência abaixo. Depois envie o comprovativo.</p>
+          <p class="muted">Pague por QR Code ou Entidade e Referência e envie o comprovativo.</p>
         </div>
         <div class="ekwanza-qr-frame">
           <img id="ekwanza-qr-img" class="ekwanza-qr-img" src="/ekwanza-qr.png" alt="Código QR para depósito MandaJá">
         </div>
         <div class="mcx-ref-card" aria-label="Dados Multicaixa">
           <div class="mcx-logo" aria-hidden="true">
-            <svg viewBox="0 0 64 64" width="44" height="44" fill="none">
+            <svg viewBox="0 0 64 64" width="40" height="40" fill="none">
               <g transform="translate(32,32)">
                 <polygon points="0,-24 6,-15 0,-7 -6,-15" fill="#ea3323" stroke="#f7941d" stroke-width="2.5" stroke-linejoin="round" transform="rotate(0)"/>
                 <polygon points="0,-24 6,-15 0,-7 -6,-15" fill="#ea3323" stroke="#f7941d" stroke-width="2.5" stroke-linejoin="round" transform="rotate(45)"/>
@@ -401,40 +400,26 @@
             <span>Valor a pagar</span>
             <strong id="ekwanza-qr-amount">0,00 AOA</strong>
           </div>
-          <div class="info-row">
-            <span>ID do pedido</span>
-            <div class="ekwanza-ref-row">
-              <strong id="ekwanza-qr-ref" style="font-family:monospace;">—</strong>
-              <button type="button" id="ekwanza-copy-ref" class="btn ghost small">Copiar</button>
-            </div>
-          </div>
         </div>
         <div class="deposit-proof-box">
-          <span class="field-label" style="margin:0;">Comprovativo de pagamento</span>
           <input id="deposit-proof-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" class="deposit-proof-input-hidden">
           <label for="deposit-proof-input" class="deposit-proof-dropzone" id="deposit-proof-dropzone">
             <span class="deposit-proof-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                 <polyline points="17 8 12 3 7 8"/>
                 <line x1="12" y1="3" x2="12" y2="15"/>
               </svg>
             </span>
             <span class="deposit-proof-copy">
-              <strong id="deposit-proof-title">Escolher ficheiro do comprovativo</strong>
+              <strong id="deposit-proof-title">Enviar comprovativo</strong>
               <small id="deposit-proof-meta">PNG, JPG, WEBP ou PDF · máx. 3 MB</small>
             </span>
             <span class="deposit-proof-chip">Procurar</span>
           </label>
           <p id="deposit-proof-status" class="fine-print" style="margin:0;" hidden></p>
-          <button type="button" id="deposit-proof-upload-btn" class="btn primary wide" disabled>Enviar comprovativo</button>
+          <button type="button" id="deposit-proof-upload-btn" class="btn primary wide" disabled>Confirmar envio</button>
         </div>
-        <ol class="ekwanza-steps">
-          <li>Digitalize o <strong>código QR</strong> acima ou use <strong>Pagamento por Referência</strong> no Multicaixa Express.</li>
-          <li>Se pagar por referência, use <strong>Entidade 10116</strong> e <strong>Referência 975 936 506</strong>.</li>
-          <li>Após concluir o pagamento, envie o <strong>comprovativo</strong> acima.</li>
-          <li>Quando o administrador confirmar, o saldo será actualizado e o comprovativo será removido.</li>
-        </ol>
         <div class="ekwanza-actions">
           <button type="button" id="ekwanza-done-btn" class="btn secondary wide">Ver extrato</button>
           <button type="button" id="ekwanza-reset-btn" class="btn ghost wide">Novo depósito</button>

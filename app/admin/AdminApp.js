@@ -26,7 +26,16 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { BrandWaveLogo, fmtAOA, WaveDecor } from '../orcamento/components/Charts';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { BrandWaveLogo, fmtAOA } from '../orcamento/components/Charts';
 
 const TOKEN_KEY = 'mandaja_admin_token';
 
@@ -540,8 +549,41 @@ export default function AdminApp() {
 
   // Counts for badges
   const pendingWithdrawals = useMemo(() => withdrawals.filter((w) => w.status === 'pending').length, [withdrawals]);
+  const paidWithdrawals = useMemo(() => withdrawals.filter((w) => w.status === 'paid').length, [withdrawals]);
   const pendingTickets = useMemo(() => scheduleTickets.filter((t) => t.status === 'pending').length, [scheduleTickets]);
   const openSupport = useMemo(() => supportTickets.filter((t) => ['open', 'in_progress'].includes(t.status)).length, [supportTickets]);
+
+  const activityChartData = useMemo(() => {
+    const today = new Date();
+    const buckets = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const label = d.toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' });
+      buckets.push({ key, label, depositos: 0, levantamentos: 0 });
+    }
+    const byKey = new Map(buckets.map((b) => [b.key, b]));
+    for (const dep of deposits) {
+      const stamp = String(dep.statusDatetime || dep.createdAt || '').slice(0, 10);
+      const bucket = byKey.get(stamp);
+      if (bucket) bucket.depositos += Number(dep.amount || 0);
+    }
+    for (const wd of withdrawals) {
+      const stamp = String(wd.paidAt || wd.createdAt || '').slice(0, 10);
+      const bucket = byKey.get(stamp);
+      if (bucket) bucket.levantamentos += Number(wd.amount || 0);
+    }
+    return buckets;
+  }, [deposits, withdrawals]);
+
+  const total7dDeposits = useMemo(
+    () => activityChartData.reduce((sum, item) => sum + item.depositos, 0),
+    [activityChartData],
+  );
+  const total7dWithdrawals = useMemo(
+    () => activityChartData.reduce((sum, item) => sum + item.levantamentos, 0),
+    [activityChartData],
+  );
 
   const badgeByTab = {
     withdrawals: pendingWithdrawals,
@@ -892,40 +934,97 @@ export default function AdminApp() {
                 </div>
               </div>
 
-              {/* Second row: Dual wave cards + Recent deposits */}
+              {/* Second row: Operations cards + 7-day Flow Chart + Recent activity */}
               <div className="orc-bento-row">
-                <div className="orc-dual-wave-wrap">
-                  <button type="button" className="orc-card hoverable orc-wave-card" onClick={() => setTab('withdrawals')}>
-                    <WaveDecor />
-                    <div className="orc-icon-circle" style={{ position: 'relative', zIndex: 2 }}><Clock size={16} /></div>
-                    <div style={{ position: 'relative', zIndex: 2, marginTop: 28 }}>
-                      <div className="orc-wave-num">
-                        <strong>{pendingWithdrawals}</strong>
-                        <span>levantamentos</span>
+                <div className="adm-ops-col">
+                  <div className="adm-ops-grid">
+                    <button type="button" className="orc-card hoverable adm-ops-card" onClick={() => setTab('withdrawals')}>
+                      <div className="adm-ops-head">
+                        <span className="adm-ops-icon coral"><Clock size={17} /></span>
+                        <span className="orc-arrow-btn dark" aria-hidden="true"><ArrowUpRight size={15} /></span>
                       </div>
-                      <p style={{ margin: '8px 0 0', fontSize: 12, color: '#8b93a5' }}>
-                        Pedidos <span style={{ color: '#e05d4f', fontWeight: 700 }}>a aguardar decisão</span>.
-                      </p>
-                    </div>
-                  </button>
-
-                  <button type="button" className="orc-card hoverable orc-wave-card" onClick={() => setTab('support')}>
-                    <WaveDecor />
-                    <div className="orc-icon-circle" style={{ position: 'relative', zIndex: 2 }}><LifeBuoy size={16} /></div>
-                    <div style={{ position: 'relative', zIndex: 2, marginTop: 28 }}>
-                      <div className="orc-wave-num">
-                        <strong>{openSupport + pendingTickets}</strong>
-                        <span>pedidos</span>
+                      <div className="adm-ops-body">
+                        <div className="adm-ops-num">
+                          <strong>{pendingWithdrawals}</strong>
+                          <span>levantamentos</span>
+                        </div>
+                        <p className="adm-ops-sub">
+                          <span className="adm-dot coral" />
+                          {pendingWithdrawals > 0 ? 'A aguardar decisão' : 'Sem pendentes'} · {paidWithdrawals} pagos
+                        </p>
                       </div>
-                      <p style={{ margin: '8px 0 0', fontSize: 12, color: '#8b93a5' }}>
-                        {openSupport} assistência · <span style={{ color: '#4b3ff5', fontWeight: 700 }}>{pendingTickets} calendários</span>.
-                      </p>
-                    </div>
-                  </button>
+                    </button>
 
-                  <button type="button" className="orc-center-float-arrow" onClick={() => setTab('withdrawals')} aria-label="Ver pedidos">
-                    <ArrowUpRight size={17} />
-                  </button>
+                    <button type="button" className="orc-card hoverable adm-ops-card" onClick={() => setTab('support')}>
+                      <div className="adm-ops-head">
+                        <span className="adm-ops-icon indigo"><LifeBuoy size={17} /></span>
+                        <span className="orc-arrow-btn dark" aria-hidden="true"><ArrowUpRight size={15} /></span>
+                      </div>
+                      <div className="adm-ops-body">
+                        <div className="adm-ops-num">
+                          <strong>{openSupport + pendingTickets}</strong>
+                          <span>pedidos</span>
+                        </div>
+                        <p className="adm-ops-sub">
+                          <span className="adm-dot indigo" />
+                          {openSupport} assistência · {pendingTickets} calendários
+                        </p>
+                      </div>
+                    </button>
+                  </div>
+
+                  <div className="orc-card adm-flow-card">
+                    <div className="adm-flow-head">
+                      <div>
+                        <h3 className="adm-flow-title">Movimentos (últimos 7 dias)</h3>
+                        <p className="adm-flow-sub">
+                          <span><i className="adm-legend-dot indigo" /> Depósitos: <strong>{fmtAOA(total7dDeposits, true)}</strong></span>
+                          <span><i className="adm-legend-dot mint" /> Levantamentos: <strong>{fmtAOA(total7dWithdrawals, true)}</strong></span>
+                        </p>
+                      </div>
+                    </div>
+                    <div className="adm-flow-chart">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={activityChartData} margin={{ top: 8, right: 6, left: -16, bottom: 0 }} barGap={4}>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#edf1f7" />
+                          <XAxis
+                            dataKey="label"
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fill: '#8b93a5', fontSize: 11, fontWeight: 600 }}
+                            dy={4}
+                          />
+                          <YAxis
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fill: '#8b93a5', fontSize: 11, fontWeight: 600 }}
+                            tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : `${v}`)}
+                            allowDecimals={false}
+                            domain={[0, (max) => (max > 0 ? Math.ceil(max * 1.15) : 1000)]}
+                          />
+                          <Tooltip
+                            cursor={{ fill: 'rgba(75,63,245,0.06)', radius: 8 }}
+                            content={({ active, payload, label }) => {
+                              if (!active || !payload?.length) return null;
+                              return (
+                                <div className="adm-chart-tooltip">
+                                  <div className="adm-chart-tooltip-label">{label}</div>
+                                  {payload.map((entry) => (
+                                    <div key={entry.dataKey} className="adm-chart-tooltip-row">
+                                      <span style={{ color: entry.color, fontWeight: 700 }}>{entry.name}:</span>
+                                      <strong>{fmtAOA(entry.value)}</strong>
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            }}
+                          />
+                          <Bar dataKey="depositos" name="Depósitos" fill="#4b3ff5" radius={[6, 6, 0, 0]} maxBarSize={20} />
+                          <Bar dataKey="levantamentos" name="Levantamentos" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={20} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="orc-card">
