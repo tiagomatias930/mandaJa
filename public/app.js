@@ -265,6 +265,7 @@ function clearSessionState() {
   state.justRegistered = false;
   state.verificationEmail = '';
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem('mandaja_admin_token');
 }
 
 let refreshPromise = null;
@@ -450,6 +451,7 @@ async function submitAuth(form, kind) {
     }
     state.token = result.accessToken || result.token;
     localStorage.setItem(TOKEN_KEY, state.token);
+    if (result.user?.role !== 'admin') localStorage.removeItem('mandaja_admin_token');
     if (kind === 'register') state.justRegistered = true;
     await loadMe();
   } catch (error) {
@@ -1399,6 +1401,7 @@ function bind() {
       });
       state.token = result.accessToken || result.token;
       localStorage.setItem(TOKEN_KEY, state.token);
+      if (result.user?.role !== 'admin') localStorage.removeItem('mandaja_admin_token');
       state.justRegistered = true;
       state.verificationEmail = '';
       form.reset();

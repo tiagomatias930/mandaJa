@@ -26,22 +26,31 @@ function toast(message, type = '') {
 async function api(path, options = {}) {
   const headers = { Accept: 'application/json', ...(options.headers || {}) };
   if (options.body) headers['Content-Type'] = 'application/json';
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const response = await fetch(path, { ...options, headers, body: options.body ? JSON.stringify(options.body) : undefined });
+  if (token && !options._cookieOnly) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(path, {
+    ...options,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers,
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
   let data = {};
   try { data = await response.json(); } catch { /* vazio */ }
   if (!response.ok) {
     const error = new Error(data?.error?.message || 'Operação falhada.');
     error.status = response.status;
-    if (response.status === 401) logout();
+    if (response.status === 401 && !options._skipLogoutOn401) logout({ revokeCookie: false });
     throw error;
   }
   return data;
 }
 
-function logout() {
+function logout({ revokeCookie = true } = {}) {
   token = null;
   localStorage.removeItem(TOKEN_KEY);
+  if (revokeCookie) {
+    fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+  }
   $('#admin-app').hidden = true;
   $('#admin-auth').hidden = false;
   $('#admin-auth-error').hidden = true;
@@ -54,7 +63,10 @@ async function login(form) {
   $('#admin-auth-error').hidden = true;
   try {
     const result = await api('/api/auth/login', { method: 'POST', body: data });
-    if (result.user.role !== 'admin') throw new Error('Esta conta não tem permissões de administrador.');
+    if (result.user.role !== 'admin') {
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+      throw new Error('Esta conta não tem permissões de administrador.');
+    }
     token = result.token;
     localStorage.setItem(TOKEN_KEY, token);
     $('#admin-avatar').textContent = result.user.name.charAt(0).toUpperCase();
@@ -299,7 +311,7 @@ function go(section) {
 
 function bind() {
   $('#admin-login-form').addEventListener('submit', (e) => { e.preventDefault(); login(e.target); });
-  $('#admin-logout').addEventListener('click', logout);
+  $('#admin-logout').addEventListener('click', () => logout());
   $$('.side-nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.section)));
   $('#reload-btn').addEventListener('click', async () => { await loadAll(); toast('Dados actualizados.', 'ok'); });
   $('#settings-form').addEventListener('submit', async (e) => {
@@ -407,16 +419,15 @@ function bind() {
 
 bind();
 $('#today').textContent = new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date());
-if (token) {
-  api('/api/auth/me').then((r) => {
-    if (r.user.role !== 'admin') return logout();
-    $('#admin-avatar').textContent = r.user.name.charAt(0).toUpperCase();
-    $('#admin-name').textContent = r.user.name;
-    $('#admin-email').textContent = r.user.email;
-    $('#admin-auth').hidden = true;
-    $('#admin-app').hidden = false;
-    loadAll();
-  }).catch(() => logout());
-} else {
-  $('#admin-auth').hidden = false;
-}
+// Validar sempre a sessão activa do servidor (cookie HttpOnly) antes de
+// confiar num token antigo em localStorage, evitando auto-login cruzado.
+api('/api/auth/me', { _cookieOnly: true, _skipLogoutOn401: true }).then((r) => {
+  if (r.user.role !== 'admin') return logout({ revokeCookie: false });
+  token = '';
+  $('#admin-avatar').textContent = r.user.name.charAt(0).toUpperCase();
+  $('#admin-name').textContent = r.user.name;
+  $('#admin-email').textContent = r.user.email;
+  $('#admin-auth').hidden = true;
+  $('#admin-app').hidden = false;
+  loadAll();
+}).catch(() => logout({ revokeCookie: false }));

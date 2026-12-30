@@ -198,12 +198,26 @@ export default function AdminApp() {
     setTimeout(() => setToastMsg(null), 3600);
   }, []);
 
-  const logout = useCallback(() => {
+  const clearAdminSession = useCallback(() => {
     setToken(null);
     setAdminUser(null);
     setLoginError('');
+    setKpis(null);
+    setUsers([]);
+    setDeposits([]);
+    setWithdrawals([]);
+    setScheduleTickets([]);
+    setSupportTickets([]);
+    setNotificationsData(null);
     if (typeof window !== 'undefined') localStorage.removeItem(TOKEN_KEY);
   }, []);
+
+  const logout = useCallback(({ revokeCookie = true } = {}) => {
+    clearAdminSession();
+    if (revokeCookie && typeof window !== 'undefined') {
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    }
+  }, [clearAdminSession]);
 
   const api = useCallback(async (path, options = {}, overrideToken = null) => {
     const activeToken = overrideToken ?? token;
@@ -212,6 +226,7 @@ export default function AdminApp() {
     if (activeToken) headers.Authorization = `Bearer ${activeToken}`;
     const response = await fetch(path, {
       ...options,
+      credentials: 'same-origin',
       headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
       cache: 'no-store',
@@ -225,11 +240,11 @@ export default function AdminApp() {
     if (!response.ok) {
       const error = new Error(data?.error?.message || 'Operação falhada.');
       error.status = response.status;
-      if (response.status === 401) logout();
+      if (response.status === 401 && !options._skipLogoutOn401) clearAdminSession();
       throw error;
     }
     return data;
-  }, [token, logout]);
+  }, [token, clearAdminSession]);
 
   const loadAll = useCallback(async (overrideToken = null, showNotice = false) => {
     setRefreshing(true);
@@ -276,23 +291,31 @@ export default function AdminApp() {
   }, [api, showToast]);
 
   useEffect(() => {
-    const saved = typeof window !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null;
-    if (!saved) {
-      setAuthReady(true);
-      return;
-    }
-    setToken(saved);
-    api('/api/auth/me', {}, saved)
+    let active = true;
+    // Validar sempre a sessão activa do servidor (cookie HttpOnly) antes de
+    // confiar num token antigo em localStorage, evitando auto-login cruzado
+    // quando existe uma sessão de utilizador normal activa no browser.
+    api('/api/auth/me', { _skipLogoutOn401: true }, '')
       .then((res) => {
+        if (!active) return undefined;
         if (res.user?.role !== 'admin') {
-          logout();
-          return;
+          clearAdminSession();
+          return undefined;
         }
         setAdminUser(res.user);
-        return loadAll(saved);
+        setToken('');
+        return loadAll('');
       })
-      .catch(() => logout())
-      .finally(() => setAuthReady(true));
+      .catch(() => {
+        if (!active) return;
+        clearAdminSession();
+      })
+      .finally(() => {
+        if (active) setAuthReady(true);
+      });
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -303,6 +326,7 @@ export default function AdminApp() {
     try {
       const result = await api('/api/auth/login', { method: 'POST', body: loginForm }, '');
       if (result.user?.role !== 'admin') {
+        fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
         throw new Error('Esta conta não tem permissões de administrador.');
       }
       localStorage.setItem(TOKEN_KEY, result.token);
@@ -762,7 +786,7 @@ export default function AdminApp() {
             <Wallet size={19} strokeWidth={1.9} />
             {expanded ? <span>Carteira</span> : null}
           </a>
-          <button type="button" className="orc-nav-btn" title="Terminar sessão" onClick={logout}>
+          <button type="button" className="orc-nav-btn" title="Terminar sessão" onClick={() => logout()}>
             <LogOut size={19} strokeWidth={1.9} />
             {expanded ? <span>Sair</span> : null}
           </button>
@@ -840,7 +864,7 @@ export default function AdminApp() {
               <button
                 type="button"
                 className="orc-btn-dark"
-                onClick={logout}
+                onClick={() => logout()}
               >
                 <LogOut size={15} />
                 Terminar sessão

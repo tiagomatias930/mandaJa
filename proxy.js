@@ -24,6 +24,10 @@ function isProtectedApi(pathname) {
   return pathname.startsWith('/api/me') || pathname.startsWith('/api/admin') || pathname.startsWith('/api/deposits');
 }
 
+function isAdminPage(pathname) {
+  return pathname === '/admin' || pathname.startsWith('/admin/');
+}
+
 function hasSessionCredential(request) {
   const authHeader = request.headers.get('authorization') || '';
   if (/^Bearer\s+\S+/i.test(authHeader)) return true;
@@ -46,6 +50,12 @@ export function proxy(request) {
 
     const response = NextResponse.next();
     response.headers.set('Cache-Control', 'no-store');
+    return applySecurityHeaders(response);
+  }
+
+  if (isAdminPage(pathname)) {
+    const response = NextResponse.next();
+    response.headers.set('Cache-Control', 'no-store, must-revalidate');
     return applySecurityHeaders(response);
   }
 
