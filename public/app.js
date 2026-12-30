@@ -1062,7 +1062,7 @@ function renderWithdrawals() {
     const proofBtn = w.hasProof
       ? `<button type="button" class="wd-proof-btn" style="margin-top:0" data-proof-id="${esc(w.id)}">Ver comprovativo</button>`
       : '';
-    const detailBtn = `<button type="button" class="op-detail-btn" data-op-detail="withdrawal" data-op-id="${esc(w.id)}">Ver detalhes</button>`;
+    const detailBtn = `<button type="button" class="op-detail-btn" data-op-detail="withdrawal" data-op-id="${esc(w.id)}">Ver detalhes <span class="op-btn-arrow" aria-hidden="true">›</span></button>`;
     return `<div class="list-item is-clickable" data-op-detail="withdrawal" data-op-id="${esc(w.id)}"><div class="list-main"><strong>${money(w.amount)} AOA · ${labels[w.status] || w.status}</strong><small>${esc(dateFmt(w.statusDatetime || w.reviewedAt || w.createdAt))}${w.ibanMasked ? ` · ${esc(w.ibanMasked)}` : ''}${feeInfo}${w.reason ? ` · ${esc(w.reason)}` : ''}</small><div class="op-actions-row">${detailBtn}${proofBtn}</div></div></div>`;
   }).join('') : '<div class="empty">Ainda não pediu levantamentos.</div>';
 }
@@ -1084,7 +1084,7 @@ function itemHtml(deposit) {
       <strong>Depósito · ${esc(deposit.referenceId || '—')}</strong>
       <small>${esc(dateFmt(date))} · <span class="badge ${status.cls}">${esc(status.label)}</span>${hint}</small>
       <div class="op-actions-row">
-        <button type="button" class="${actionCls}" data-op-detail="deposit" data-op-id="${esc(deposit.id)}">${actionLabel}</button>
+        <button type="button" class="${actionCls}" data-op-detail="deposit" data-op-id="${esc(deposit.id)}">${actionLabel} <span class="op-btn-arrow" aria-hidden="true">›</span></button>
       </div>
     </div>
     <div class="list-amount">${String(deposit.status || '').toLowerCase() === 'accepted' ? '+' : ''}${money(deposit.amount)}<small>AOA</small></div>
@@ -1100,7 +1100,7 @@ function withdrawalHistoryHtml(withdrawal) {
     <div class="list-main"><strong>Levantamento · ${esc(withdrawal.cashoutReference || withdrawal.id)}</strong>
       <small>${esc(dateFmt(date))} · <span class="badge ${statusClass}">${labels[withdrawal.status] || esc(withdrawal.status)}</span></small>
       <div class="op-actions-row">
-        <button type="button" class="op-detail-btn" data-op-detail="withdrawal" data-op-id="${esc(withdrawal.id)}">Ver detalhes</button>
+        <button type="button" class="op-detail-btn" data-op-detail="withdrawal" data-op-id="${esc(withdrawal.id)}">Ver detalhes <span class="op-btn-arrow" aria-hidden="true">›</span></button>
       </div>
     </div>
     <div class="list-amount">−${money(withdrawal.amount)}<small>AOA</small></div>
