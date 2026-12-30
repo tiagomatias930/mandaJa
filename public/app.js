@@ -784,9 +784,10 @@ function updateWithdrawalCountdown() {
   }
 }
 
-async function openWithdrawalProof(withdrawalId) {
+async function openProofUrl(apiPath, fallbackName = 'comprovativo') {
+  loading(true);
   try {
-    const data = await api(`/api/withdrawals/${encodeURIComponent(withdrawalId)}/proof`);
+    const data = await api(apiPath);
     const proof = data?.proof;
     if (!proof?.dataUrl) throw new Error('Comprovativo indisponível.');
     const response = await fetch(proof.dataUrl);
@@ -796,7 +797,7 @@ async function openWithdrawalProof(withdrawalId) {
     if (!win) {
       const a = document.createElement('a');
       a.href = url;
-      a.download = proof.name || 'comprovativo';
+      a.download = proof.name || fallbackName;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -804,6 +805,237 @@ async function openWithdrawalProof(withdrawalId) {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (error) {
     toast(error.message || 'Não foi possível abrir o comprovativo.', 'error');
+  } finally {
+    loading(false);
+  }
+}
+
+function openWithdrawalProof(withdrawalId) {
+  return openProofUrl(`/api/withdrawals/${encodeURIComponent(withdrawalId)}/proof`, 'comprovativo-levantamento');
+}
+
+function openDepositProof(depositId) {
+  return openProofUrl(`/api/deposits/${encodeURIComponent(depositId)}/proof`, 'comprovativo-deposito');
+}
+
+function findDepositById(id) {
+  return (state.deposits || []).find((d) => String(d.id) === String(id))
+    || (state.me?.recentDeposits || []).find((d) => String(d.id) === String(id))
+    || null;
+}
+
+function findWithdrawalById(id) {
+  return (state.withdrawals || []).find((w) => String(w.id) === String(id)) || null;
+}
+
+function closeOperationDetails() {
+  const overlay = $('#op-detail-overlay');
+  if (overlay) overlay.hidden = true;
+  state.detailProof = null;
+}
+
+function openOperationDetails(kind, id) {
+  const overlay = $('#op-detail-overlay');
+  const titleEl = $('#op-detail-title');
+  const bodyEl = $('#op-detail-body');
+  if (!overlay || !titleEl || !bodyEl) return;
+
+  state.detailProof = null;
+
+  if (kind === 'deposit') {
+    const d = findDepositById(id);
+    if (!d) { toast('Detalhes deste depósito não encontrados.', 'error'); return; }
+    const status = resolveDepositStatus(d.status);
+    const st = String(d.status || '').toLowerCase();
+    const isPending = st === 'pending';
+    const isAccepted = st === 'accepted';
+    const isRejected = ['rejected', 'failed', 'cancelled', 'canceled', 'expired'].includes(st);
+    const date = d.statusDatetime || d.createdAt;
+    const entity = d.paymentEntity || state.me?.depositEntity || '10116';
+    const payRef = formatMcxRef(d.paymentReference || state.me?.depositReference || '975936506');
+
+    titleEl.textContent = 'Detalhes do depósito';
+
+    let bannerHtml = '';
+    if (isPending && !d.hasProof) {
+      bannerHtml = `<div class="op-status-banner pending">
+        <strong>Pendente: falta enviar o comprovativo</strong>
+        <p>O seu pedido foi registado. Faça o pagamento por Entidade e Referência e submeta o comprovativo abaixo para validação do administrador.</p>
+      </div>`;
+    } else if (isPending && d.hasProof) {
+      bannerHtml = `<div class="op-status-banner pending">
+        <strong>Pendente: a aguardar aprovação</strong>
+        <p>Já recebemos o seu comprovativo (${esc(d.proofName || 'comprovativo')}). O administrador está a verificar o pagamento.</p>
+      </div>`;
+    } else if (isAccepted) {
+      bannerHtml = `<div class="op-status-banner accepted">
+        <strong>Depósito aprovado</strong>
+        <p>Este pagamento foi confirmado e o valor já foi creditado na sua carteira MandaJá.</p>
+      </div>`;
+    } else if (isRejected) {
+      bannerHtml = `<div class="op-status-banner rejected">
+        <strong>Depósito ${esc(status.label.toLowerCase())}</strong>
+        <p>${d.statusReason ? esc(d.statusReason) : 'Não foi possível confirmar este pagamento. Se efectuou a transferência, contacte a assistência com o comprovativo.'}</p>
+      </div>`;
+    }
+
+    const reasonHtml = d.statusReason
+      ? `<div class="op-detail-note"><strong>${isAccepted ? 'Nota do administrador' : 'Motivo / Justificação'}</strong>${esc(d.statusReason)}</div>`
+      : '';
+
+    const proofViewBtn = d.hasProof
+      ? `<button type="button" class="btn secondary wide" data-detail-view-deposit-proof="${esc(d.id)}">Ver comprovativo (${esc(d.proofName || 'ficheiro')})</button>`
+      : '';
+
+    const proofUploadHtml = isPending ? `
+      <div class="op-detail-proof-box">
+        <div>
+          <strong>${d.hasProof ? 'Substituir comprovativo' : 'Submeter comprovativo'}</strong>
+          <small style="display:block;margin-top:2px;">PNG, JPG, WEBP ou PDF · máx. 3 MB</small>
+        </div>
+        <input id="op-detail-proof-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" class="deposit-proof-input-hidden">
+        <label for="op-detail-proof-input" class="deposit-proof-dropzone" id="op-detail-proof-dropzone">
+          <span class="deposit-proof-copy">
+            <strong id="op-detail-proof-title">Escolher ficheiro do comprovativo</strong>
+            <small id="op-detail-proof-meta">Toque para seleccionar</small>
+          </span>
+          <span class="deposit-proof-chip">Procurar</span>
+        </label>
+        <p id="op-detail-proof-status" class="fine-print" style="margin:0;" hidden></p>
+        <button type="button" id="op-detail-proof-upload-btn" class="btn primary wide" data-detail-upload-deposit-proof="${esc(d.id)}" disabled>Enviar comprovativo</button>
+      </div>` : '';
+
+    bodyEl.innerHTML = `
+      <div class="op-detail-hero">
+        <div>
+          <strong>${isAccepted ? '+' : ''}${money(d.amount)} AOA</strong>
+          <span class="op-detail-sub">Ref.: ${esc(d.referenceId || '—')}</span>
+        </div>
+        <span class="badge ${status.cls}">${esc(status.label)}</span>
+      </div>
+      ${bannerHtml}
+      <div class="op-detail-section">
+        <div class="info-row"><span>Tipo</span><strong>Depósito</strong></div>
+        <div class="info-row"><span>Estado</span><strong>${esc(status.label)}</strong></div>
+        <div class="info-row"><span>Data</span><strong>${esc(dateFmt(date))}</strong></div>
+        <div class="info-row"><span>Entidade</span><strong>${esc(entity)}</strong></div>
+        <div class="info-row"><span>Referência de pagamento</span><strong>${esc(payRef)}</strong></div>
+        <div class="info-row"><span>Comprovativo</span><strong>${d.hasProof ? esc(d.proofName || 'Enviado') : (d.proofDeleted ? 'Removido após validação' : 'Não enviado')}</strong></div>
+      </div>
+      ${reasonHtml}
+      ${proofUploadHtml}
+      <div class="op-detail-actions">
+        ${proofViewBtn}
+        <button type="button" class="btn secondary wide" data-detail-close>Fechar</button>
+      </div>
+    `;
+    overlay.hidden = false;
+    return;
+  }
+
+  if (kind === 'withdrawal') {
+    const w = findWithdrawalById(id);
+    if (!w) { toast('Detalhes deste levantamento não encontrados.', 'error'); return; }
+    const labels = getWithdrawalLabels();
+    const st = String(w.status || '').toLowerCase();
+    const isPending = ['pending', 'submitting', 'processing'].includes(st);
+    const isAccepted = ['paid', 'approved'].includes(st);
+    const isRejected = ['rejected', 'failed'].includes(st);
+    const statusCls = isAccepted ? 'accepted' : isRejected ? 'rejected' : 'pending';
+    const statusLabel = labels[w.status] || w.status;
+    const date = w.statusDatetime || w.reviewedAt || w.createdAt;
+    const note = w.reason || w.statusReason || w.reviewNote || '';
+
+    titleEl.textContent = 'Detalhes do levantamento';
+
+    let bannerHtml = '';
+    if (isPending) {
+      bannerHtml = `<div class="op-status-banner pending">
+        <strong>Pendente: a aguardar aprovação e pagamento</strong>
+        <p>O seu pedido foi recebido pelo administrador. Assim que a transferência para o seu IBAN for concluída, o comprovativo ficará disponível aqui.</p>
+      </div>`;
+    } else if (isAccepted) {
+      bannerHtml = `<div class="op-status-banner accepted">
+        <strong>Levantamento ${st === 'paid' ? 'pago' : 'aprovado'}</strong>
+        <p>${w.hasProof ? 'A transferência foi concluída e o comprovativo está disponível para consulta.' : 'O seu pedido de levantamento foi aprovado pelo administrador.'}</p>
+      </div>`;
+    } else if (isRejected) {
+      bannerHtml = `<div class="op-status-banner rejected">
+        <strong>Levantamento ${esc(statusLabel.toLowerCase())}</strong>
+        <p>${note ? esc(note) : 'Este pedido não pôde ser concluído. Verifique o seu IBAN ou contacte a assistência para mais informações.'}</p>
+      </div>`;
+    }
+
+    const reasonHtml = note
+      ? `<div class="op-detail-note"><strong>${isAccepted ? 'Nota do administrador' : 'Motivo / Justificação'}</strong>${esc(note)}</div>`
+      : '';
+
+    const proofBtn = w.hasProof
+      ? `<button type="button" class="btn primary wide" data-detail-view-wd-proof="${esc(w.id)}">Ver comprovativo (${esc(w.proofName || 'ficheiro')})</button>`
+      : '';
+
+    bodyEl.innerHTML = `
+      <div class="op-detail-hero">
+        <div>
+          <strong>−${money(w.amount)} AOA</strong>
+          <span class="op-detail-sub">Ref.: ${esc(w.cashoutReference || w.id)}</span>
+        </div>
+        <span class="badge ${statusCls}">${esc(statusLabel)}</span>
+      </div>
+      ${bannerHtml}
+      <div class="op-detail-section">
+        <div class="info-row"><span>Tipo</span><strong>Levantamento</strong></div>
+        <div class="info-row"><span>Estado</span><strong>${esc(statusLabel)}</strong></div>
+        <div class="info-row"><span>Data</span><strong>${esc(dateFmt(date))}</strong></div>
+        ${w.ibanMasked ? `<div class="info-row"><span>IBAN de destino</span><strong>${esc(w.ibanMasked)}</strong></div>` : ''}
+        ${w.feeAmount !== undefined ? `<div class="info-row"><span>Taxa (1%)</span><strong>${money(w.feeAmount)} AOA</strong></div>` : ''}
+        ${w.netAmount !== undefined ? `<div class="info-row"><span>Valor líquido</span><strong>${money(w.netAmount)} AOA</strong></div>` : ''}
+        <div class="info-row"><span>Comprovativo</span><strong>${w.hasProof ? esc(w.proofName || 'Disponível') : 'Ainda não disponível'}</strong></div>
+      </div>
+      ${reasonHtml}
+      <div class="op-detail-actions">
+        ${proofBtn}
+        <button type="button" class="btn secondary wide" data-detail-close>Fechar</button>
+      </div>
+    `;
+    overlay.hidden = false;
+  }
+}
+
+async function uploadDetailDepositProof(depositId) {
+  const proof = state.detailProof;
+  const statusEl = $('#op-detail-proof-status');
+  const btn = $('#op-detail-proof-upload-btn');
+  if (!proof) {
+    toast('Seleccione primeiro o ficheiro do comprovativo.', 'error');
+    return;
+  }
+  if (btn) btn.disabled = true;
+  loading(true);
+  try {
+    await api(`/api/deposits/${encodeURIComponent(depositId)}/proof`, {
+      method: 'POST',
+      body: { proof },
+    });
+    state.detailProof = null;
+    if (statusEl) {
+      statusEl.hidden = false;
+      statusEl.style.color = '#15803d';
+      statusEl.textContent = `Comprovativo "${proof.name}" enviado com sucesso. Aguarde a aprovação.`;
+    }
+    toast('Comprovativo enviado com sucesso!', 'ok');
+    await loadMe({ silent: true });
+    openOperationDetails('deposit', depositId);
+  } catch (error) {
+    if (statusEl) {
+      statusEl.hidden = false;
+      statusEl.style.color = '#b91c1c';
+      statusEl.textContent = error.message || 'Erro ao enviar comprovativo.';
+    }
+    if (btn) btn.disabled = false;
+    toast(error.message || 'Erro ao enviar comprovativo.', 'error');
+  } finally {
+    loading(false);
   }
 }
 
@@ -828,20 +1060,32 @@ function renderWithdrawals() {
   list.innerHTML = state.withdrawals.length ? [...state.withdrawals].reverse().map((w) => {
     const feeInfo = w.feeAmount !== undefined ? ` · Taxa 1%: ${money(w.feeAmount)} · Líquido: ${money(w.netAmount)} AOA` : '';
     const proofBtn = w.hasProof
-      ? `<div><button type="button" class="wd-proof-btn" data-proof-id="${esc(w.id)}">Ver comprovativo${w.proofName ? ` (${esc(w.proofName)})` : ''}</button></div>`
+      ? `<button type="button" class="wd-proof-btn" style="margin-top:0" data-proof-id="${esc(w.id)}">Ver comprovativo</button>`
       : '';
-    return `<div class="list-item"><div class="list-main"><strong>${money(w.amount)} AOA · ${labels[w.status] || w.status}</strong><small>${esc(dateFmt(w.statusDatetime || w.reviewedAt || w.createdAt))}${w.ibanMasked ? ` · ${esc(w.ibanMasked)}` : ''}${feeInfo}${w.reason ? ` · ${esc(w.reason)}` : ''}</small>${proofBtn}</div></div>`;
+    const detailBtn = `<button type="button" class="op-detail-btn" data-op-detail="withdrawal" data-op-id="${esc(w.id)}">Ver detalhes</button>`;
+    return `<div class="list-item is-clickable" data-op-detail="withdrawal" data-op-id="${esc(w.id)}"><div class="list-main"><strong>${money(w.amount)} AOA · ${labels[w.status] || w.status}</strong><small>${esc(dateFmt(w.statusDatetime || w.reviewedAt || w.createdAt))}${w.ibanMasked ? ` · ${esc(w.ibanMasked)}` : ''}${feeInfo}${w.reason ? ` · ${esc(w.reason)}` : ''}</small><div class="op-actions-row">${detailBtn}${proofBtn}</div></div></div>`;
   }).join('') : '<div class="empty">Ainda não pediu levantamentos.</div>';
 }
 
 function itemHtml(deposit) {
   const status = resolveDepositStatus(deposit.status);
   const date = deposit.statusDatetime || deposit.createdAt;
-  return `<div class="list-item">
+  const needsProof = String(deposit.status || '').toLowerCase() === 'pending' && !deposit.hasProof;
+  const actionLabel = needsProof ? 'Enviar comprovativo' : 'Ver detalhes';
+  const actionCls = needsProof ? 'op-detail-btn warn' : 'op-detail-btn';
+  const hint = needsProof
+    ? ' · Falta comprovativo'
+    : String(deposit.status || '').toLowerCase() === 'pending'
+      ? ' · A aguardar aprovação'
+      : '';
+  return `<div class="list-item is-clickable" data-op-detail="deposit" data-op-id="${esc(deposit.id)}">
     <div class="list-icon"><svg class="ic"><use href="#i-deposit"/></svg></div>
     <div class="list-main">
       <strong>Depósito · ${esc(deposit.referenceId || '—')}</strong>
-      <small>${esc(dateFmt(date))} · <span class="badge ${status.cls}">${esc(status.label)}</span></small>
+      <small>${esc(dateFmt(date))} · <span class="badge ${status.cls}">${esc(status.label)}</span>${hint}</small>
+      <div class="op-actions-row">
+        <button type="button" class="${actionCls}" data-op-detail="deposit" data-op-id="${esc(deposit.id)}">${actionLabel}</button>
+      </div>
     </div>
     <div class="list-amount">${String(deposit.status || '').toLowerCase() === 'accepted' ? '+' : ''}${money(deposit.amount)}<small>AOA</small></div>
   </div>`;
@@ -851,10 +1095,14 @@ function withdrawalHistoryHtml(withdrawal) {
   const labels = getWithdrawalLabels();
   const date = withdrawal.statusDatetime || withdrawal.reviewedAt || withdrawal.createdAt;
   const statusClass = withdrawal.status === 'paid' ? 'accepted' : ['rejected', 'failed'].includes(withdrawal.status) ? 'rejected' : 'pending';
-  return `<div class="list-item">
+  return `<div class="list-item is-clickable" data-op-detail="withdrawal" data-op-id="${esc(withdrawal.id)}">
     <div class="list-icon"><svg class="ic"><use href="#i-wallet"/></svg></div>
     <div class="list-main"><strong>Levantamento · ${esc(withdrawal.cashoutReference || withdrawal.id)}</strong>
-      <small>${esc(dateFmt(date))} · <span class="badge ${statusClass}">${labels[withdrawal.status] || esc(withdrawal.status)}</span></small></div>
+      <small>${esc(dateFmt(date))} · <span class="badge ${statusClass}">${labels[withdrawal.status] || esc(withdrawal.status)}</span></small>
+      <div class="op-actions-row">
+        <button type="button" class="op-detail-btn" data-op-detail="withdrawal" data-op-id="${esc(withdrawal.id)}">Ver detalhes</button>
+      </div>
+    </div>
     <div class="list-amount">−${money(withdrawal.amount)}<small>AOA</small></div>
   </div>`;
 }
@@ -1499,9 +1747,76 @@ function bind() {
   });
   $('#ekwanza-reset-btn')?.addEventListener('click', resetDepositQrPanel);
   $('#withdrawals-list')?.addEventListener('click', (event) => {
-    const btn = event.target.closest('[data-proof-id]');
-    if (!btn) return;
-    openWithdrawalProof(btn.dataset.proofId);
+    const proofBtn = event.target.closest('[data-proof-id]');
+    if (proofBtn) {
+      event.stopPropagation();
+      openWithdrawalProof(proofBtn.dataset.proofId);
+      return;
+    }
+    const detailEl = event.target.closest('[data-op-detail]');
+    if (detailEl) openOperationDetails(detailEl.dataset.opDetail, detailEl.dataset.opId);
+  });
+  document.addEventListener('click', (event) => {
+    if (event.target.closest('[data-proof-id]')) return;
+    const detailEl = event.target.closest('[data-op-detail]');
+    if (!detailEl || detailEl.closest('#withdrawals-list')) return;
+    openOperationDetails(detailEl.dataset.opDetail, detailEl.dataset.opId);
+  });
+  $('#op-detail-close')?.addEventListener('click', closeOperationDetails);
+  $('#op-detail-overlay')?.addEventListener('click', (event) => {
+    if (event.target.id === 'op-detail-overlay' || event.target.closest('[data-detail-close]')) {
+      closeOperationDetails();
+      return;
+    }
+    const depProofBtn = event.target.closest('[data-detail-view-deposit-proof]');
+    if (depProofBtn) { openDepositProof(depProofBtn.dataset.detailViewDepositProof); return; }
+    const wdProofBtn = event.target.closest('[data-detail-view-wd-proof]');
+    if (wdProofBtn) { openWithdrawalProof(wdProofBtn.dataset.detailViewWdProof); return; }
+    const uploadBtn = event.target.closest('[data-detail-upload-deposit-proof]');
+    if (uploadBtn) { uploadDetailDepositProof(uploadBtn.dataset.detailUploadDepositProof); }
+  });
+  $('#op-detail-overlay')?.addEventListener('change', (event) => {
+    if (event.target.id !== 'op-detail-proof-input') return;
+    const file = event.target.files?.[0];
+    const statusEl = $('#op-detail-proof-status');
+    const uploadBtn = $('#op-detail-proof-upload-btn');
+    const dropzone = $('#op-detail-proof-dropzone');
+    const titleEl = $('#op-detail-proof-title');
+    const metaEl = $('#op-detail-proof-meta');
+    const chip = dropzone?.querySelector('.deposit-proof-chip');
+    state.detailProof = null;
+    if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.textContent = 'Enviar comprovativo'; }
+    if (!file) {
+      dropzone?.classList.remove('has-file');
+      if (titleEl) titleEl.textContent = 'Escolher ficheiro do comprovativo';
+      if (metaEl) metaEl.textContent = 'Toque para seleccionar';
+      if (chip) chip.textContent = 'Procurar';
+      if (statusEl) statusEl.hidden = true;
+      return;
+    }
+    const allowed = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'];
+    if (!allowed.includes(file.type)) {
+      if (statusEl) { statusEl.hidden = false; statusEl.style.color = '#b91c1c'; statusEl.textContent = 'Use um ficheiro PNG, JPG, WEBP ou PDF.'; }
+      event.target.value = '';
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      if (statusEl) { statusEl.hidden = false; statusEl.style.color = '#b91c1c'; statusEl.textContent = 'O comprovativo deve ter no máximo 3 MB.'; }
+      event.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.detailProof = { name: file.name, type: file.type, size: file.size, dataUrl: String(reader.result || '') };
+      const sizeKb = Math.max(1, Math.round(file.size / 1024));
+      dropzone?.classList.add('has-file');
+      if (titleEl) titleEl.textContent = file.name;
+      if (metaEl) metaEl.textContent = `${sizeKb} KB · pronto para enviar`;
+      if (chip) chip.textContent = 'Alterar';
+      if (statusEl) statusEl.hidden = true;
+      if (uploadBtn) uploadBtn.disabled = false;
+    };
+    reader.readAsDataURL(file);
   });
   $('#goal-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
