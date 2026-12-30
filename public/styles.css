@@ -302,7 +302,7 @@ button:disabled { cursor: not-allowed; }
 .wd-proof-btn { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 12px; border-radius: 999px; border: 1.5px solid #d5e2ff; background: #eef4ff; color: var(--blue); font-weight: 700; cursor: pointer; transition: background .15s ease, border-color .15s ease, transform .1s ease; }
 .wd-proof-btn:hover { background: #e1ebff; border-color: #b7cdff; }
 .wd-proof-btn:active { transform: scale(.97); }
-.op-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.op-actions-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .op-detail-btn { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; font-size: 11.5px; line-height: 1.2; border-radius: 999px; border: 1.5px solid #d5e2ff; background: #eef4ff; color: var(--blue); font-weight: 700; cursor: pointer; box-shadow: 0 2px 6px rgba(47,107,255,.08); transition: background .15s ease, border-color .15s ease, box-shadow .15s ease, transform .1s ease; }
 .op-detail-btn:hover { background: #e0ebff; border-color: #b0c8ff; box-shadow: 0 4px 10px rgba(47,107,255,.14); }
 .op-detail-btn:active { transform: scale(.97); }
