@@ -36,6 +36,13 @@ import {
   YAxis,
 } from 'recharts';
 import { BrandWaveLogo, fmtAOA } from '../orcamento/components/Charts';
+import {
+  DashboardSkeleton,
+  KpiGridSkeleton,
+  MiniListSkeleton,
+  TableRowsSkeleton,
+  TopProgressBar,
+} from '../orcamento/components/Skeletons';
 
 const TOKEN_KEY = 'mandaja_admin_token';
 
@@ -650,13 +657,7 @@ export default function AdminApp() {
   }), [supportTickets, supportFilter, q]);
 
   if (!authReady) {
-    return (
-      <div className="orc-lock">
-        <div className="orc-lock-card">
-          <p style={{ margin: 0, color: '#5e6678', fontWeight: 600 }}>A verificar sessão de administrador…</p>
-        </div>
-      </div>
-    );
+    return <DashboardSkeleton label="A verificar sessão de administrador…" />;
   }
 
   if (!adminUser) {
@@ -739,6 +740,7 @@ export default function AdminApp() {
 
   return (
     <div className="orc-shell">
+      <TopProgressBar active={refreshing || busy || loginBusy} />
       {/* Desktop Slim Collapsible Sidebar (same as Orçamento) */}
       <aside className={`orc-sidebar ${expanded ? 'expanded' : ''}`}>
         <button
@@ -858,7 +860,7 @@ export default function AdminApp() {
                 onClick={() => loadAll(null, true)}
                 disabled={refreshing}
               >
-                <RefreshCw size={15} />
+                <RefreshCw size={15} className={refreshing ? 'orc-spin' : ''} />
                 {refreshing ? 'A actualizar…' : 'Actualizar'}
               </button>
               <button
@@ -875,6 +877,9 @@ export default function AdminApp() {
           {/* ===================== OVERVIEW ===================== */}
           {tab === 'overview' && (
             <>
+              {refreshing ? (
+                <KpiGridSkeleton />
+              ) : (
               <div className="orc-bento-row">
                 <div className="orc-kpi-grid-2x2">
                   <button type="button" className="orc-hero" onClick={() => setTab('deposits')}>
@@ -957,6 +962,7 @@ export default function AdminApp() {
                   </div>
                 </div>
               </div>
+              )}
 
               {/* Second row: Operations cards + 7-day Flow Chart + Recent activity */}
               <div className="orc-bento-row">
@@ -1059,7 +1065,9 @@ export default function AdminApp() {
                     </button>
                   </div>
                   <div className="adm-mini-list">
-                    {(kpis?.recentDeposits || []).length === 0 ? (
+                    {refreshing ? (
+                      <MiniListSkeleton rows={4} />
+                    ) : (kpis?.recentDeposits || []).length === 0 ? (
                       <div className="adm-empty">Sem actividade registada.</div>
                     ) : (
                       kpis.recentDeposits.map((d) => (
@@ -1116,7 +1124,9 @@ export default function AdminApp() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredUsers.length === 0 ? (
+                    {refreshing ? (
+                      <TableRowsSkeleton columns={6} rows={5} />
+                    ) : filteredUsers.length === 0 ? (
                       <tr><td colSpan={6} className="adm-empty">Nenhum utilizador encontrado.</td></tr>
                     ) : filteredUsers.map((u) => (
                       <tr key={u.id}>
@@ -1190,7 +1200,9 @@ export default function AdminApp() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredDeposits.length === 0 ? (
+                    {refreshing ? (
+                      <TableRowsSkeleton columns={8} rows={5} />
+                    ) : filteredDeposits.length === 0 ? (
                       <tr><td colSpan={8} className="adm-empty">Sem depósitos registados.</td></tr>
                     ) : filteredDeposits.map((d) => (
                       <tr key={d.id || d.referenceId}>
@@ -1308,7 +1320,9 @@ export default function AdminApp() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredWithdrawals.length === 0 ? (
+                      {refreshing ? (
+                        <TableRowsSkeleton columns={6} rows={5} />
+                      ) : filteredWithdrawals.length === 0 ? (
                         <tr><td colSpan={6} className="adm-empty">Sem pedidos de levantamento.</td></tr>
                       ) : filteredWithdrawals.map((w) => (
                         <tr key={w.id}>
@@ -1440,7 +1454,9 @@ export default function AdminApp() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredTickets.length === 0 ? (
+                      {refreshing ? (
+                        <TableRowsSkeleton columns={6} rows={4} />
+                      ) : filteredTickets.length === 0 ? (
                         <tr><td colSpan={6} className="adm-empty">Ainda não há tickets de calendário.</td></tr>
                       ) : filteredTickets.map((ticket) => {
                         const fmtSched = (value) => value
@@ -1555,7 +1571,9 @@ export default function AdminApp() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredSupport.length === 0 ? (
+                      {refreshing ? (
+                        <TableRowsSkeleton columns={6} rows={4} />
+                      ) : filteredSupport.length === 0 ? (
                         <tr><td colSpan={6} className="adm-empty">Ainda não há pedidos de assistência.</td></tr>
                       ) : filteredSupport.map((t) => (
                         <tr key={t.id}>

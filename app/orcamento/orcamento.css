@@ -1178,6 +1178,124 @@
   box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
 }
 
+/* ---------------- Skeleton & Progress Feedback ---------------- */
+@keyframes orcShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes orcProgressIndeterminate {
+  0% { transform: translateX(-100%) scaleX(0.35); }
+  50% { transform: translateX(40%) scaleX(0.6); }
+  100% { transform: translateX(180%) scaleX(0.35); }
+}
+
+@keyframes orcSpin {
+  to { transform: rotate(360deg); }
+}
+
+.orc-spin {
+  animation: orcSpin 0.85s linear infinite;
+}
+
+.orc-skel {
+  display: inline-block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #e9eef6 25%, #f5f8fc 50%, #e9eef6 75%);
+  background-size: 200% 100%;
+  animation: orcShimmer 1.35s ease-in-out infinite;
+  vertical-align: middle;
+}
+
+.orc-skel-hero {
+  background: linear-gradient(145deg, rgba(75, 63, 245, 0.14), rgba(110, 100, 255, 0.08));
+  border: 1px solid rgba(75, 63, 245, 0.12);
+  border-radius: 24px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 152px;
+}
+
+.orc-skel-kpi {
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 24px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 152px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
+}
+
+.orc-skel-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.orc-skel-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.orc-skel-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #edf1f7;
+}
+
+.orc-skel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.orc-skel-tr td {
+  padding-top: 15px !important;
+  padding-bottom: 15px !important;
+}
+
+.orc-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: rgba(75, 63, 245, 0.14);
+  overflow: hidden;
+  z-index: 200;
+  pointer-events: none;
+}
+
+.orc-progress-bar-fill {
+  display: block;
+  width: 55%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4b3ff5, #7b6dff, #4b3ff5);
+  animation: orcProgressIndeterminate 1.2s ease-in-out infinite;
+}
+
+.orc-is-busy {
+  opacity: 0.72;
+  transition: opacity 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orc-skel,
+  .orc-progress-bar-fill,
+  .orc-spin {
+    animation: none;
+  }
+}
+
 .orc-mobile-nav {
   display: none;
 }

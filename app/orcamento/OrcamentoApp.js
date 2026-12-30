@@ -34,6 +34,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { BrandWaveLogo, CategoryDonutChart, EnvelopeBarChart, fmtAOA, WaveDecor } from './components/Charts';
+import { DashboardSkeleton, KpiGridSkeleton, TopProgressBar } from './components/Skeletons';
 
 const TYPE_LABELS = {
   fixed: 'Fixo',
@@ -154,6 +155,7 @@ export default function OrcamentoApp() {
   const [notifications, setNotifications] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [authError, setAuthError] = useState(null);
   const [search, setSearch] = useState('');
   const [toastMsg, setToastMsg] = useState(null);
@@ -192,6 +194,7 @@ export default function OrcamentoApp() {
   }, []);
 
   const load = useCallback(async (targetMonth = month) => {
+    setRefreshing(true);
     try {
       const [sumData, tplData, ntfData] = await Promise.all([
         api(`/api/me/budgets/summary?month=${encodeURIComponent(targetMonth)}`),
@@ -218,6 +221,7 @@ export default function OrcamentoApp() {
       setAuthError({ status: err.status, code: err.code, message: err.message });
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [month]);
 
@@ -525,13 +529,7 @@ export default function OrcamentoApp() {
   }
 
   if (loading && !summary) {
-    return (
-      <div className="orc-lock">
-        <div className="orc-lock-card">
-          <p style={{ margin: 0, color: '#5e6678', fontWeight: 600 }}>A carregar o seu orçamento…</p>
-        </div>
-      </div>
-    );
+    return <DashboardSkeleton label="A carregar o seu orçamento…" />;
   }
 
   const firstName = (summary?.user?.name || 'Utilizador').split(' ')[0];
@@ -545,6 +543,7 @@ export default function OrcamentoApp() {
 
   return (
     <div className="orc-shell">
+      <TopProgressBar active={refreshing || busy} />
       {/* Desktop Slim Icon Sidebar */}
       <aside className={`orc-sidebar ${expanded ? 'expanded' : ''}`}>
         <button
@@ -764,6 +763,9 @@ export default function OrcamentoApp() {
           {/* ===================== RESUMO ===================== */}
           {tab === 'resumo' && (
             <>
+              {refreshing ? (
+                <KpiGridSkeleton />
+              ) : (
               <div className="orc-bento-row">
                 <div className="orc-kpi-grid-2x2">
                   <button type="button" className="orc-hero" onClick={() => setEntryModal(true)}>
@@ -830,6 +832,7 @@ export default function OrcamentoApp() {
                   <EnvelopeBarChart data={summary?.charts?.dailySeries || []} />
                 </div>
               </div>
+              )}
 
               <div className="orc-bento-row">
                 <div className="orc-dual-wave-wrap">
