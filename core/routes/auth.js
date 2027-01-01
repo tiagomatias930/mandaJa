@@ -74,19 +74,25 @@ function verifyGoogleSignup(value) {
   }
 }
 
-function signOAuthState(nonce) {
-  const sig = crypto.createHmac('sha256', config.jwtSecret).update(`google:${nonce}`).digest('base64url');
-  return `${nonce}.${sig}`;
+function signOAuthState(nonce, mode = 'login') {
+  const safeMode = mode === 'register' ? 'register' : 'login';
+  const payload = `${nonce}.${safeMode}`;
+  const sig = crypto.createHmac('sha256', config.jwtSecret).update(`google:${payload}`).digest('base64url');
+  return `${payload}.${sig}`;
 }
 
 function verifyOAuthState(value) {
-  if (typeof value !== 'string' || !value.includes('.')) return false;
-  const [nonce, sig] = value.split('.');
-  if (!nonce || !sig) return false;
-  const expected = crypto.createHmac('sha256', config.jwtSecret).update(`google:${nonce}`).digest('base64url');
+  if (typeof value !== 'string') return null;
+  const parts = value.split('.');
+  if (parts.length !== 3) return null;
+  const [nonce, mode, sig] = parts;
+  if (!nonce || !sig || (mode !== 'login' && mode !== 'register')) return null;
+  const payload = `${nonce}.${mode}`;
+  const expected = crypto.createHmac('sha256', config.jwtSecret).update(`google:${payload}`).digest('base64url');
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  return { mode };
 }
 
 function googleRedirectUri(req) {
@@ -486,8 +492,9 @@ module.exports = function registerAuthRoutes(app) {
     if (!config.google.clientId || !config.google.clientSecret) {
       return redirectResult(`${baseUrl}/application?authError=google_not_configured`);
     }
+    const mode = ctx.query?.mode === 'register' ? 'register' : 'login';
     const nonce = crypto.randomBytes(24).toString('base64url');
-    const state = signOAuthState(nonce);
+    const state = signOAuthState(nonce, mode);
     const params = new URLSearchParams({
       client_id: config.google.clientId,
       redirect_uri: googleRedirectUri(ctx.req),
@@ -516,7 +523,8 @@ module.exports = function registerAuthRoutes(app) {
     const code = query.code || '';
     const state = query.state || '';
     const cookieState = parseCookieValue(ctx.req, OAUTH_STATE_COOKIE);
-    if (!code || !state || !cookieState || state !== cookieState || !verifyOAuthState(state)) {
+    const verifiedState = state && cookieState && state === cookieState ? verifyOAuthState(state) : null;
+    if (!code || !verifiedState) {
       return fail('google_invalid_state');
     }
 
@@ -567,6 +575,12 @@ module.exports = function registerAuthRoutes(app) {
       }
 
       if (store.state.settings.accessBlocked) return fail('access_suspended');
+      if (verifiedState.mode === 'login') {
+        return redirectResult(
+          `${baseUrl}/application?tab=register&authError=google_account_not_found`,
+          [clearState],
+        );
+      }
       const displayName = String(profile.name || email.split('@')[0] || 'Utilizador').trim().slice(0, 80);
       const pendingToken = signGoogleSignup({
         sub: profile.sub ? String(profile.sub) : null,

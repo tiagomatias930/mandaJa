@@ -1800,8 +1800,9 @@ function bind() {
   $('#ekwanza-reset-btn')?.addEventListener('click', resetDepositQrPanel);
   document.querySelectorAll('[data-google-auth]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      const mode = btn.dataset.googleAuth === 'register' ? 'register' : 'login';
       loading(true);
-      window.location.href = '/api/auth/google';
+      window.location.href = `/api/auth/google?mode=${mode}`;
     });
   });
 
@@ -2147,6 +2148,29 @@ function bind() {
     showAuth();
   });
 
+  $('#delete-account-btn')?.addEventListener('click', () => {
+    openModal(
+      'Eliminar a minha conta',
+      `<p class="auth-hint" style="margin:0 0 12px;text-align:left;">Esta acção é permanente e vai apagar os seus dados de acesso, notificações e metas. Para confirmar, escreva <strong>ELIMINAR</strong> abaixo.</p>
+       <label><span>Confirmação</span><input name="confirm" placeholder="ELIMINAR" autocomplete="off" required></label>`,
+      async (data) => {
+        const confirm = String(data.confirm || '').trim().toUpperCase();
+        if (confirm !== 'ELIMINAR') {
+          throw new Error('Escreva ELIMINAR para confirmar a eliminação da sua conta.');
+        }
+        loading(true);
+        try {
+          await api('/api/me/account', { method: 'DELETE', body: { confirm } });
+          clearSessionState();
+          showAuth();
+          toast('A sua conta foi eliminada com sucesso.', 'ok');
+        } finally {
+          loading(false);
+        }
+      },
+    );
+  });
+
   // Actualiza notificações em segundo plano sem mostrar overlay de carregamento.
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state.me) syncNotifications();
@@ -2467,6 +2491,7 @@ if (depositResult === 'success') {
 
 const googleAuthResult = new URLSearchParams(window.location.search).get('googleAuth');
 const googleSignupFlag = new URLSearchParams(window.location.search).get('googleSignup');
+const authTabParam = new URLSearchParams(window.location.search).get('tab');
 const authErrorCode = new URLSearchParams(window.location.search).get('authError');
 if (googleSignupFlag === '1') {
   history.replaceState({}, '', '/application');
@@ -2495,13 +2520,18 @@ if (googleSignupFlag === '1') {
       google_invalid_state: 'Sessão de segurança expirada. Tente novamente.',
       google_token_failed: 'Não foi possível validar o acesso com a Google.',
       google_email_unverified: 'A sua conta Google não tem o e-mail verificado.',
+      google_account_not_found: 'Esta conta Google ainda não está registada no MandaJá. Crie a sua conta abaixo (ou clique em "Registar com Google").',
       account_blocked: 'A sua conta foi bloqueada. Contacte o administrador.',
       access_suspended: 'O acesso está temporariamente suspenso.',
     };
     history.replaceState({}, '', '/application');
-    showAuth(errorMessages[authErrorCode] || 'Erro ao iniciar sessão com Google. Tente novamente.');
+    $('#app-screen').hidden = true;
+    $('#auth-screen').hidden = false;
+    setAuthMode(authTabParam === 'register' ? 'register' : 'login');
+    showAuthError(errorMessages[authErrorCode] || 'Erro ao iniciar sessão com Google. Tente novamente.');
+  } else {
+    resumeSession();
   }
-  resumeSession();
 }
 if (depositResult === 'success' || depositResult === 'failure') {
   setTimeout(() => {

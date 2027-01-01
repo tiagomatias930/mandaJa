@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const store = require('../store');
 const { HttpError, requireAdmin, requireSuperAdmin, hashPassword } = require('../auth');
 const notifications = require('../notifications');
+const push = require('../push');
 const wipay = require('../wipay');
 const { reconcilePendingDeposits, applyResult } = require('../payments');
 const { daysUntil } = require('./user');
@@ -265,6 +266,7 @@ module.exports = function registerAdminRoutes(app) {
         settings: { ...store.state.settings.reminder },
         log: store.state.notificationLog.slice(0, 50),
         stats: notifications.stats(),
+        push: push.pushStats(),
       },
     };
   });
@@ -310,6 +312,72 @@ module.exports = function registerAdminRoutes(app) {
     requireAdmin(ctx);
     const result = await notifications.sendReminder({ manual: true });
     return { body: result };
+  });
+
+  app.post('/api/admin/notifications/push', async (ctx) => {
+    const admin = requireAdmin(ctx);
+    const title = String(ctx.body?.title || '').trim();
+    const message = String(ctx.body?.body || ctx.body?.message || '').trim();
+    const rawUrl = String(ctx.body?.url || '/application').trim();
+    const url = rawUrl.startsWith('/') && !rawUrl.startsWith('//') ? rawUrl : '/application';
+
+    if (title.length < 2 || title.length > 100) {
+      throw new HttpError(400, 'O título deve ter entre 2 e 100 caracteres.', 'INVALID_PUSH_TITLE');
+    }
+    if (message.length < 2 || message.length > 500) {
+      throw new HttpError(400, 'O conteúdo deve ter entre 2 e 500 caracteres.', 'INVALID_PUSH_BODY');
+    }
+
+    const recipients = store.state.users.filter((u) => u.role === 'user' && !u.blocked);
+    const sentAt = new Date().toISOString();
+    const tag = `mandaja-broadcast-${Date.now()}`;
+
+    for (const user of recipients) {
+      store.state.notifications.unshift({
+        id: `ntf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+        userId: user.id,
+        title,
+        body: message,
+        type: 'info',
+        read: false,
+        createdAt: sentAt,
+      });
+    }
+    if (store.state.notifications.length > 5000) {
+      store.state.notifications.length = 5000;
+    }
+
+    const pushResult = await push.broadcastPush(
+      { title, body: message, url, tag, sentAt },
+      { userIds: recipients.map((u) => u.id) },
+    );
+
+    store.state.notificationLog.unshift({
+      id: `log_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      channel: 'push',
+      manual: true,
+      recipientName: `Todos os utilizadores (${recipients.length})`,
+      recipientEmail: `${pushResult.sent} dispositivo(s) push`,
+      subject: title,
+      status: pushResult.configured ? (pushResult.sent > 0 || pushResult.totalSubscriptions === 0 ? 'sent' : 'failed') : 'in_app_only',
+      error: !pushResult.configured
+        ? 'Chaves VAPID não configuradas; notificação entregue apenas dentro da app.'
+        : (pushResult.failed > 0 ? `${pushResult.failed} falha(s) de envio.` : null),
+      sentBy: admin.email,
+      createdAt: sentAt,
+    });
+    if (store.state.notificationLog.length > 200) {
+      store.state.notificationLog.length = 200;
+    }
+    store.save();
+
+    return {
+      body: {
+        ok: true,
+        inAppCreated: recipients.length,
+        push: pushResult,
+      },
+    };
   });
 
   app.get('/api/admin/operators', async (ctx) => {

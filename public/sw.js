@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'mandaja-v31';
+const CACHE = 'mandaja-v33';
 const SHELL = [
   '/application', '/index.html', '/styles.css', '/i18n.js', '/app.js',
   '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/logo.png', '/ekwanza-qr.png',
@@ -10,20 +10,39 @@ const SHELL = [
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data.json(); } catch { data.body = event.data?.text() || ''; }
+  const title = data.title || 'MandaJá';
+  const options = {
+    body: data.body || 'Tem uma nova actualização na sua carteira.',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: data.tag || 'mandaja-broadcast',
+    renotify: true,
+    vibrate: [200, 100, 200],
+    timestamp: data.sentAt ? Date.parse(data.sentAt) || Date.now() : Date.now(),
+    data: { url: data.url || '/application' },
+  };
   event.waitUntil(Promise.all([
-    self.registration.showNotification(data.title || 'MandaJa', {
-      body: data.body || 'Tem uma nova actualização na sua carteira.',
-      icon: '/icon-192.png', badge: '/icon-192.png', data: { url: data.url || '/application' },
-    }),
+    self.registration.showNotification(title, options),
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
-      windows.forEach((client) => client.postMessage({ type: 'MANDAJA_PUSH_NOTIFICATION' }));
+      windows.forEach((client) => client.postMessage({ type: 'MANDAJA_PUSH_NOTIFICATION', title, body: options.body }));
     }),
   ]));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(clients.openWindow(event.notification.data?.url || '/application'));
+  const targetUrl = event.notification.data?.url || '/application';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if ('focus' in client) {
+          client.navigate?.(targetUrl);
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(targetUrl);
+    }),
+  );
 });
 
 self.addEventListener('install', (event) => {

@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const config = require('../config');
 const store = require('../store');
-const { HttpError, requireUser, verifyPassword, hashPassword } = require('../auth');
+const { HttpError, requireUser, verifyPassword, hashPassword, sessionCookieHeader } = require('../auth');
 const wipay = require('../wipay');
 const {
   DAILY_DEPOSIT_LIMIT,
@@ -416,6 +416,41 @@ module.exports = function registerUserRoutes(app) {
     user.password = hashPassword(next);
     store.save();
     return { body: { ok: true } };
+  });
+
+  app.delete('/api/me/account', async (ctx) => {
+    const user = requireUser(ctx);
+    if (user.role === 'admin' || user.role === 'finance') {
+      throw new HttpError(403, 'Contas administrativas não podem ser eliminadas por aqui.', 'FORBIDDEN');
+    }
+    const confirmation = String(ctx.body?.confirm || '').trim().toUpperCase();
+    if (confirmation !== 'ELIMINAR') {
+      throw new HttpError(400, 'Escreva ELIMINAR para confirmar a eliminação da sua conta.', 'CONFIRMATION_REQUIRED');
+    }
+    const balance = availableBalance(user.id);
+    if (balance > 0) {
+      throw new HttpError(409, 'Ainda tem saldo na sua carteira. Levante o saldo antes de eliminar a conta.', 'BALANCE_NOT_EMPTY');
+    }
+    const hasPendingWithdrawal = store.state.withdrawals.some(
+      (w) => w.userId === user.id && ['pending', 'submitting', 'processing'].includes(w.status),
+    );
+    if (hasPendingWithdrawal) {
+      throw new HttpError(409, 'Tem um pedido de levantamento em processamento. Aguarde a conclusão antes de eliminar a conta.', 'WITHDRAWAL_PENDING');
+    }
+
+    const uid = user.id;
+    store.state.users = store.state.users.filter((u) => u.id !== uid);
+    store.state.pushSubscriptions = (store.state.pushSubscriptions || []).filter((s) => s.userId !== uid);
+    store.state.notifications = (store.state.notifications || []).filter((n) => n.userId !== uid);
+    if (Array.isArray(store.state.goals)) {
+      store.state.goals = store.state.goals.filter((g) => g.userId !== uid);
+    }
+    store.save();
+
+    return {
+      headers: { 'Set-Cookie': sessionCookieHeader('', ctx.req, 0) },
+      body: { ok: true },
+    };
   });
 };
 

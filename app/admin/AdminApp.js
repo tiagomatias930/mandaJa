@@ -192,6 +192,8 @@ export default function AdminApp() {
   const [sendResult, setSendResult] = useState(null);
   const [testEmail, setTestEmail] = useState('');
   const [testEmailStatus, setTestEmailStatus] = useState(null);
+  const [pushForm, setPushForm] = useState({ title: '', body: '', url: '/application' });
+  const [pushStatus, setPushStatus] = useState(null);
   const [busy, setBusy] = useState(false);
 
   // Decision Modal (replaces window.prompt)
@@ -578,6 +580,40 @@ export default function AdminApp() {
     }
   };
 
+  const handleSendPushBroadcast = async (e) => {
+    e.preventDefault();
+    setPushStatus(null);
+    const title = pushForm.title.trim();
+    const body = pushForm.body.trim();
+    if (title.length < 2) {
+      setPushStatus({ tone: 'error', text: 'Indique um título com pelo menos 2 caracteres.' });
+      return;
+    }
+    if (body.length < 2) {
+      setPushStatus({ tone: 'error', text: 'Escreva o conteúdo da notificação.' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await api('/api/admin/notifications/push', {
+        method: 'POST',
+        body: { title, body, url: pushForm.url || '/application' },
+      });
+      const pushRes = res.push || {};
+      const detail = pushRes.configured
+        ? `Enviado para ${pushRes.sent || 0} de ${pushRes.totalSubscriptions || 0} dispositivo(s) push${pushRes.failed ? ` (${pushRes.failed} falha(s))` : ''} e ${res.inAppCreated || 0} aviso(s) dentro da app.`
+        : `Chaves VAPID não configuradas no servidor. Criados ${res.inAppCreated || 0} aviso(s) dentro da app.`;
+      setPushStatus({ tone: pushRes.configured ? 'ok' : 'info', text: detail });
+      setPushForm((p) => ({ ...p, title: '', body: '' }));
+      showToast('Push notification enviada!');
+      await loadAll();
+    } catch (error) {
+      setPushStatus({ tone: 'error', text: error.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // Counts for badges
   const pendingWithdrawals = useMemo(() => withdrawals.filter((w) => w.status === 'pending').length, [withdrawals]);
   const paidWithdrawals = useMemo(() => withdrawals.filter((w) => w.status === 'paid').length, [withdrawals]);
@@ -737,6 +773,7 @@ export default function AdminApp() {
 
   const notifStats = notificationsData?.stats || {};
   const notifLog = notificationsData?.log || [];
+  const pushStatsData = notificationsData?.push || { configured: false, devices: 0, users: 0 };
 
   return (
     <div className="orc-shell">
@@ -1767,6 +1804,97 @@ export default function AdminApp() {
                     <div className="orc-accent-meta"><small>Na app</small></div>
                   </div>
                 </div>
+              </div>
+
+              <div className="orc-card" style={{ marginBottom: 4 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Bell size={18} color="#4b3ff5" />
+                      Push notification para todos os utilizadores
+                    </h2>
+                    <p style={{ margin: '4px 0 0', fontSize: 13, color: '#5e6678' }}>
+                      A notificação é entregue no ecrã do telefone (mesmo com o ecrã bloqueado) e também dentro da carteira.
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className={`orc-pill ${pushStatsData.configured ? 'mint' : 'amber'}`}>
+                      {pushStatsData.configured ? 'Push activo' : 'VAPID por configurar'}
+                    </span>
+                    <span className="orc-pill blue">
+                      {pushStatsData.devices ?? 0} dispositivo(s) · {pushStatsData.users ?? 0} utilizador(es)
+                    </span>
+                  </div>
+                </div>
+
+                <form onSubmit={handleSendPushBroadcast} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+                    <label className="orc-field">
+                      <span>Título da notificação</span>
+                      <input
+                        className="orc-input"
+                        type="text"
+                        maxLength={100}
+                        placeholder="Ex.: Novidade no MandaJá"
+                        value={pushForm.title}
+                        onChange={(e) => setPushForm((p) => ({ ...p, title: e.target.value }))}
+                        required
+                      />
+                    </label>
+                    <label className="orc-field">
+                      <span>Ao tocar na notificação, abrir</span>
+                      <select
+                        className="orc-input"
+                        value={pushForm.url}
+                        onChange={(e) => setPushForm((p) => ({ ...p, url: e.target.value }))}
+                      >
+                        <option value="/application">Carteira (/application)</option>
+                        <option value="/orcamento">Meu Orçamento (/orcamento)</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <label className="orc-field">
+                    <span>Conteúdo da notificação</span>
+                    <textarea
+                      className="adm-textarea"
+                      rows={3}
+                      maxLength={500}
+                      placeholder="Escreva a mensagem que aparecerá no ecrã do telefone dos utilizadores…"
+                      value={pushForm.body}
+                      onChange={(e) => setPushForm((p) => ({ ...p, body: e.target.value }))}
+                      required
+                    />
+                  </label>
+
+                  {(pushForm.title.trim() || pushForm.body.trim()) ? (
+                    <div style={{ padding: '12px 14px', borderRadius: 16, background: '#f5f7fc', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                      <img src="/icon-192.png" alt="MandaJá" width={36} height={36} style={{ borderRadius: 10, flexShrink: 0 }} />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                          <strong style={{ fontSize: 13, color: '#0f172a' }}>{pushForm.title.trim() || 'Título da notificação'}</strong>
+                          <small style={{ color: '#8b93a5', fontSize: 11 }}>agora</small>
+                        </div>
+                        <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#475569', wordBreak: 'break-word' }}>
+                          {pushForm.body.trim() || 'O conteúdo da mensagem aparecerá aqui.'}
+                        </p>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {pushStatus ? (
+                    <div className={`orc-banner ${pushStatus.tone === 'ok' ? 'ok' : pushStatus.tone === 'error' ? 'error' : 'info'}`}>
+                      <span>{pushStatus.text}</span>
+                    </div>
+                  ) : null}
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <button className="orc-btn-indigo" type="submit" disabled={busy}>
+                      <Send size={15} />
+                      {busy ? 'A enviar…' : 'Enviar push para todos os utilizadores'}
+                    </button>
+                  </div>
+                </form>
               </div>
 
               <div className="orc-bento-row">
