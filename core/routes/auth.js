@@ -120,6 +120,7 @@ function publicUser(user) {
     blocked: !!user.blocked,
     deletionRequestedAt: user.deletionRequestedAt || null,
     deletionScheduledAt: user.deletionScheduledAt || null,
+    lastLoginAt: user.lastLoginAt || null,
     createdAt: user.createdAt,
   };
 }
@@ -240,6 +241,7 @@ module.exports = function registerAuthRoutes(app) {
       emailVerified: false,
       termsAcceptedAt: new Date().toISOString(),
       termsVersion: '2026-12-16',
+      lastLoginAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
     };
     store.state.users.push(user);
@@ -327,6 +329,8 @@ module.exports = function registerAuthRoutes(app) {
       throw new HttpError(423, 'O acesso está temporariamente suspenso.', 'ACCESS_SUSPENDED');
     }
 
+    user.lastLoginAt = new Date().toISOString();
+    store.save();
     const token = signToken(user);
     return {
       headers: { 'Set-Cookie': sessionCookieHeader(token, ctx.req) },
@@ -567,14 +571,13 @@ module.exports = function registerAuthRoutes(app) {
       if (user) {
         if (user.blocked) return fail('account_blocked');
         if (user.role !== 'admin' && store.state.settings.accessBlocked) return fail('access_suspended');
-        let changed = false;
-        if (!user.googleId && profile.sub) { user.googleId = String(profile.sub); changed = true; }
+        if (!user.googleId && profile.sub) user.googleId = String(profile.sub);
         if (user.emailVerified === false) {
           user.emailVerified = true;
           user.emailVerifiedAt = new Date().toISOString();
-          changed = true;
         }
-        if (changed) store.save();
+        user.lastLoginAt = new Date().toISOString();
+        store.save();
         const token = signToken(user);
         return redirectResult(
           `${baseUrl}/application?googleAuth=ok`,
@@ -675,6 +678,7 @@ module.exports = function registerAuthRoutes(app) {
       googleId: pending.sub || null,
       termsAcceptedAt: new Date().toISOString(),
       termsVersion: '2026-12-16',
+      lastLoginAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
     };
     store.state.users.push(user);

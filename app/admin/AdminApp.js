@@ -113,6 +113,17 @@ const fmtDate = (v) => {
   }
 };
 
+const fmtDateTime = (v) => {
+  if (!v) return 'Nunca';
+  try {
+    return new Intl.DateTimeFormat('pt-PT', {
+      day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    }).format(new Date(v));
+  } catch {
+    return String(v);
+  }
+};
+
 const fmtHeaderDate = () => {
   const s = new Date().toLocaleDateString('pt-PT', { weekday: 'short', day: '2-digit', month: 'short' });
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -1172,15 +1183,16 @@ export default function AdminApp() {
                       <th>Contacto</th>
                       <th>Saldo</th>
                       <th>Depósitos</th>
+                      <th>Último login</th>
                       <th>Estado</th>
                       <th>Acção</th>
                     </tr>
                   </thead>
                   <tbody>
                     {refreshing ? (
-                      <TableRowsSkeleton columns={6} rows={5} />
+                      <TableRowsSkeleton columns={7} rows={5} />
                     ) : filteredUsers.length === 0 ? (
-                      <tr><td colSpan={6} className="adm-empty">Nenhum utilizador encontrado.</td></tr>
+                      <tr><td colSpan={7} className="adm-empty">Nenhum utilizador encontrado.</td></tr>
                     ) : filteredUsers.map((u) => (
                       <tr key={u.id}>
                         <td>
@@ -1190,6 +1202,9 @@ export default function AdminApp() {
                         <td>{u.phone || '—'}</td>
                         <td><strong>{fmtAOA(u.balance)}</strong></td>
                         <td>{u.depositsCount}</td>
+                        <td style={{ fontSize: 12, color: u.lastLoginAt ? '#334155' : '#8b93a5', whiteSpace: 'nowrap' }}>
+                          {fmtDateTime(u.lastLoginAt)}
+                        </td>
                         <td>
                           <span className={`orc-pill ${u.role === 'admin' ? 'blue' : u.deletionScheduledAt ? 'amber' : u.blocked ? 'coral' : 'mint'}`}>
                             {u.role === 'admin'
