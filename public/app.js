@@ -1243,6 +1243,32 @@ function openModal(kind) {
         toast('Conta actualizada.', 'ok');
       } catch (error) { showModalError(error.message); }
     };
+  } else if (kind === 'delete-account') {
+    $('#modal-title').textContent = 'Eliminar a minha conta';
+    form.innerHTML = `
+      <p class="auth-hint" style="margin:0 0 12px;text-align:left;">A sua conta ficará <strong>bloqueada durante 7 dias</strong>. Após esse período, o administrador poderá eliminá-la definitivamente. Para confirmar, escreva <strong>ELIMINAR</strong> abaixo.</p>
+      <label>Confirmação<input type="text" name="confirm" placeholder="ELIMINAR" autocomplete="off" required></label>
+      <div class="modal-actions"><button type="button" class="btn ghost" data-modal-close>Cancelar</button><button type="submit" class="btn primary" style="background:#dc2626;box-shadow:0 8px 18px rgba(220,38,38,.25);">Confirmar eliminação</button></div>`;
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      const data = Object.fromEntries(new FormData(form).entries());
+      const confirm = String(data.confirm || '').trim().toUpperCase();
+      if (confirm !== 'ELIMINAR') {
+        return showModalError('Escreva ELIMINAR para confirmar o pedido de eliminação.');
+      }
+      loading(true);
+      try {
+        await api('/api/me/account', { method: 'DELETE', body: { confirm } });
+        closeModal();
+        clearSessionState();
+        showAuth('A sua conta foi bloqueada para eliminação. Após 7 dias poderá ser eliminada definitivamente pelo administrador.');
+        toast('Pedido de eliminação registado. Conta bloqueada por 7 dias.', 'ok');
+      } catch (error) {
+        showModalError(error.message);
+      } finally {
+        loading(false);
+      }
+    };
   } else {
     $('#modal-title').textContent = 'Alterar palavra-passe';
     form.innerHTML = `
@@ -2148,28 +2174,7 @@ function bind() {
     showAuth();
   });
 
-  $('#delete-account-btn')?.addEventListener('click', () => {
-    openModal(
-      'Eliminar a minha conta',
-      `<p class="auth-hint" style="margin:0 0 12px;text-align:left;">Esta acção é permanente e vai apagar os seus dados de acesso, notificações e metas. Para confirmar, escreva <strong>ELIMINAR</strong> abaixo.</p>
-       <label><span>Confirmação</span><input name="confirm" placeholder="ELIMINAR" autocomplete="off" required></label>`,
-      async (data) => {
-        const confirm = String(data.confirm || '').trim().toUpperCase();
-        if (confirm !== 'ELIMINAR') {
-          throw new Error('Escreva ELIMINAR para confirmar a eliminação da sua conta.');
-        }
-        loading(true);
-        try {
-          await api('/api/me/account', { method: 'DELETE', body: { confirm } });
-          clearSessionState();
-          showAuth();
-          toast('A sua conta foi eliminada com sucesso.', 'ok');
-        } finally {
-          loading(false);
-        }
-      },
-    );
-  });
+  $('#delete-account-btn')?.addEventListener('click', () => openModal('delete-account'));
 
   // Actualiza notificações em segundo plano sem mostrar overlay de carregamento.
   document.addEventListener('visibilitychange', () => {
@@ -2496,9 +2501,16 @@ const authErrorCode = new URLSearchParams(window.location.search).get('authError
 if (googleSignupFlag === '1') {
   history.replaceState({}, '', '/application');
   loading(true);
-  api('/api/auth/google/pending')
-    .then((data) => {
-      if (!data?.pending) throw new Error('Sessão de registo com Google expirada. Tente novamente.');
+  fetch('/api/auth/google/pending', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { Accept: 'application/json' },
+  })
+    .then(async (res) => {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.pending) {
+        throw new Error(data?.error?.message || 'Sessão de registo com Google expirada. Tente novamente.');
+      }
       showGoogleSignup(data.pending);
     })
     .catch((err) => showAuth(err.message || 'Sessão de registo com Google expirada. Tente novamente.'))

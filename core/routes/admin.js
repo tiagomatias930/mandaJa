@@ -131,8 +131,39 @@ module.exports = function registerAdminRoutes(app) {
     if (user.id === admin.id) throw new HttpError(400, 'Não pode bloquear a sua própria conta.', 'CANNOT_BLOCK_SELF');
 
     user.blocked = !!ctx.body.blocked;
+    if (!user.blocked) {
+      delete user.deletionRequestedAt;
+      delete user.deletionScheduledAt;
+    }
     store.save();
     return { body: { user: publicUser(user) } };
+  });
+
+  app.delete('/api/admin/users/:id', async (ctx) => {
+    const admin = requireAdmin(ctx);
+    const user = store.state.users.find((u) => u.id === ctx.params.id);
+    if (!user) throw new HttpError(404, 'Utilizador não encontrado.', 'USER_NOT_FOUND');
+    if (user.id === admin.id || user.role === 'admin' || user.role === 'finance') {
+      throw new HttpError(403, 'Esta conta não pode ser eliminada por aqui.', 'FORBIDDEN');
+    }
+    if (!user.deletionScheduledAt) {
+      throw new HttpError(409, 'Este utilizador não pediu eliminação de conta.', 'DELETION_NOT_REQUESTED');
+    }
+    const remainingMs = Date.parse(user.deletionScheduledAt) - Date.now();
+    if (remainingMs > 0) {
+      const remainingDays = Math.ceil(remainingMs / (24 * 60 * 60 * 1000));
+      throw new HttpError(409, `A conta está no período de bloqueio de 7 dias. Faltam ${remainingDays} dia(s) para eliminar definitivamente.`, 'DELETION_GRACE_PERIOD');
+    }
+
+    const uid = user.id;
+    store.state.users = store.state.users.filter((u) => u.id !== uid);
+    store.state.pushSubscriptions = (store.state.pushSubscriptions || []).filter((s) => s.userId !== uid);
+    store.state.notifications = (store.state.notifications || []).filter((n) => n.userId !== uid);
+    if (Array.isArray(store.state.goals)) {
+      store.state.goals = store.state.goals.filter((g) => g.userId !== uid);
+    }
+    store.save();
+    return { body: { ok: true, deletedUserId: uid } };
   });
 
   app.get('/api/admin/deposits', async (ctx) => {

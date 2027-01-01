@@ -366,6 +366,22 @@ export default function AdminApp() {
     }
   };
 
+  const handleDeleteUser = async (user) => {
+    if (!window.confirm(`Eliminar definitivamente a conta de "${user.name}" (${user.email})? Esta acção não pode ser desfeita.`)) {
+      return;
+    }
+    setBusy(true);
+    try {
+      await api(`/api/admin/users/${encodeURIComponent(user.id)}`, { method: 'DELETE' });
+      showToast('Conta eliminada definitivamente.');
+      await loadAll();
+    } catch (error) {
+      showToast(error.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const openDecisionModal = (config) => {
     setDecisionText('');
     setDecisionProof(null);
@@ -1175,23 +1191,54 @@ export default function AdminApp() {
                         <td><strong>{fmtAOA(u.balance)}</strong></td>
                         <td>{u.depositsCount}</td>
                         <td>
-                          <span className={`orc-pill ${u.role === 'admin' ? 'blue' : u.blocked ? 'coral' : 'mint'}`}>
-                            {u.role === 'admin' ? 'Admin' : u.blocked ? 'Bloqueado' : 'Activo'}
+                          <span className={`orc-pill ${u.role === 'admin' ? 'blue' : u.deletionScheduledAt ? 'amber' : u.blocked ? 'coral' : 'mint'}`}>
+                            {u.role === 'admin'
+                              ? 'Admin'
+                              : u.deletionScheduledAt
+                                ? 'Eliminação pendente'
+                                : u.blocked
+                                  ? 'Bloqueado'
+                                  : 'Activo'}
                           </span>
+                          {u.deletionScheduledAt ? (
+                            <div style={{ fontSize: 11, color: '#b45309', marginTop: 4 }}>
+                              {(() => {
+                                const rem = Math.ceil((Date.parse(u.deletionScheduledAt) - Date.now()) / 86400000);
+                                return rem > 0 ? `Faltam ${rem} dia(s)` : 'Pronto p/ eliminar';
+                              })()}
+                            </div>
+                          ) : null}
                         </td>
                         <td>
                           {u.role === 'admin' ? (
                             <span style={{ color: '#8b93a5' }}>—</span>
                           ) : (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              className={`adm-pill-btn ${u.blocked ? 'mint' : 'coral'}`}
-                              onClick={() => handleToggleBlock(u)}
-                            >
-                              {u.blocked ? <Unlock size={13} /> : <Ban size={13} />}
-                              {u.blocked ? 'Desbloquear' : 'Bloquear'}
-                            </button>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                className={`adm-pill-btn ${u.blocked ? 'mint' : 'coral'}`}
+                                onClick={() => handleToggleBlock(u)}
+                              >
+                                {u.blocked ? <Unlock size={13} /> : <Ban size={13} />}
+                                {u.blocked ? 'Desbloquear' : 'Bloquear'}
+                              </button>
+                              {u.deletionScheduledAt ? (() => {
+                                const canDelete = Date.now() >= Date.parse(u.deletionScheduledAt);
+                                const rem = Math.ceil((Date.parse(u.deletionScheduledAt) - Date.now()) / 86400000);
+                                return (
+                                  <button
+                                    type="button"
+                                    disabled={busy || !canDelete}
+                                    className="adm-pill-btn coral"
+                                    title={canDelete ? 'Eliminar definitivamente' : `Disponível em ${rem} dia(s)`}
+                                    onClick={() => handleDeleteUser(u)}
+                                  >
+                                    {canDelete ? 'Eliminar agora' : `Eliminar (${rem}d)`}
+                                  </button>
+                                );
+                              })() : null}
+                            </div>
                           )}
                         </td>
                       </tr>

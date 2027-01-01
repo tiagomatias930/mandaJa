@@ -438,18 +438,22 @@ module.exports = function registerUserRoutes(app) {
       throw new HttpError(409, 'Tem um pedido de levantamento em processamento. Aguarde a conclusão antes de eliminar a conta.', 'WITHDRAWAL_PENDING');
     }
 
-    const uid = user.id;
-    store.state.users = store.state.users.filter((u) => u.id !== uid);
-    store.state.pushSubscriptions = (store.state.pushSubscriptions || []).filter((s) => s.userId !== uid);
-    store.state.notifications = (store.state.notifications || []).filter((n) => n.userId !== uid);
-    if (Array.isArray(store.state.goals)) {
-      store.state.goals = store.state.goals.filter((g) => g.userId !== uid);
-    }
+    const now = new Date();
+    const scheduled = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    user.blocked = true;
+    user.deletionRequestedAt = now.toISOString();
+    user.deletionScheduledAt = scheduled.toISOString();
+    store.state.pushSubscriptions = (store.state.pushSubscriptions || []).filter((s) => s.userId !== user.id);
     store.save();
 
     return {
       headers: { 'Set-Cookie': sessionCookieHeader('', ctx.req, 0) },
-      body: { ok: true },
+      body: {
+        ok: true,
+        pendingDeletion: true,
+        deletionRequestedAt: user.deletionRequestedAt,
+        deletionScheduledAt: user.deletionScheduledAt,
+      },
     };
   });
 };

@@ -25,8 +25,10 @@ function parseCookieValue(req, name) {
 }
 
 function namedCookieHeader(name, value, req, maxAgeSeconds = 600) {
+  const host = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').split(',')[0].trim().toLowerCase();
+  const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
   const proto = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
-  const isHttps = proto === 'https' || config.publicUrl.startsWith('https://');
+  const isHttps = !isLocal && (proto === 'https' || config.publicUrl.startsWith('https://'));
   const parts = [
     `${name}=${encodeURIComponent(value || '')}`,
     'Path=/',
@@ -116,6 +118,8 @@ function publicUser(user) {
     withdrawalMethod: user.withdrawalIban ? { type: 'bank_transfer', ibanMasked: maskIban(user.withdrawalIban) } : null,
     role: user.role,
     blocked: !!user.blocked,
+    deletionRequestedAt: user.deletionRequestedAt || null,
+    deletionScheduledAt: user.deletionScheduledAt || null,
     createdAt: user.createdAt,
   };
 }
@@ -313,6 +317,10 @@ module.exports = function registerAuthRoutes(app) {
       throw new HttpError(403, 'Confirme o seu e-mail antes de iniciar sessão.', 'EMAIL_NOT_VERIFIED');
     }
     if (user.blocked) {
+      if (user.deletionScheduledAt) {
+        const when = new Date(user.deletionScheduledAt).toLocaleDateString('pt-PT');
+        throw new HttpError(423, `Esta conta está bloqueada por pedido de eliminação (eliminação definitiva disponível a partir de ${when}).`, 'ACCOUNT_DELETION_PENDING');
+      }
       throw new HttpError(423, 'A sua conta foi bloqueada. Contacte o administrador.', 'ACCOUNT_BLOCKED');
     }
     if (user.role !== 'admin' && store.state.settings.accessBlocked) {
