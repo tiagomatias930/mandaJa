@@ -42,8 +42,13 @@ module.exports = function registerNotificationRoutes(app) {
     }
     let endpoint;
     try { endpoint = new URL(subscription.endpoint); } catch { endpoint = null; }
-    const trustedHost = endpoint && (endpoint.hostname === 'fcm.googleapis.com' ||
-      endpoint.hostname === 'web.push.apple.com' || endpoint.hostname.endsWith('.push.services.mozilla.com'));
+    const trustedHost = endpoint && (
+      endpoint.hostname === 'fcm.googleapis.com' ||
+      endpoint.hostname.endsWith('.push.googleapis.com') ||
+      endpoint.hostname === 'web.push.apple.com' ||
+      endpoint.hostname.endsWith('.push.services.mozilla.com') ||
+      endpoint.hostname.endsWith('.notify.windows.com')
+    );
     if (!endpoint || endpoint.protocol !== 'https:' || !trustedHost) {
       throw new HttpError(400, 'O serviço de notificações push não é reconhecido.', 'INVALID_PUSH_ENDPOINT');
     }

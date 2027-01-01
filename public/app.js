@@ -555,6 +555,7 @@ async function loadMe({ silent = false } = {}) {
     saveOfflineSnapshot();
     newNotifications.forEach(playNotificationSound);
     showApp();
+    syncPushSubscriptionIfGranted();
   } catch (error) {
     if (error.status === 0 || error.status >= 500) {
       const snapshot = readOfflineSnapshot();
@@ -569,6 +570,29 @@ async function loadMe({ silent = false } = {}) {
 }
 
 let notificationSyncInFlight = false;
+async function syncPushSubscriptionIfGranted() {
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      const keyResponse = await api('/api/push/public-key');
+      if (!keyResponse?.publicKey) return;
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: base64UrlBytes(keyResponse.publicKey),
+      });
+    }
+    if (subscription) {
+      await api('/api/me/push-subscriptions', {
+        method: 'POST',
+        body: { subscription: subscription.toJSON() },
+      });
+    }
+  } catch { /* silencioso */ }
+}
+
 async function syncNotifications() {
   if (notificationSyncInFlight || document.hidden || !navigator.onLine || state.offlineMode || !state.me) return;
   notificationSyncInFlight = true;
@@ -1135,11 +1159,11 @@ function itemHtml(deposit) {
     <div class="list-main">
       <strong>Depósito · ${esc(deposit.referenceId || '—')}</strong>
       <small>${esc(dateFmt(date))} · <span class="badge ${status.cls}">${esc(status.label)}</span>${hint}</small>
-      <div class="op-actions-row">
-        <button type="button" class="${actionCls}" data-op-detail="deposit" data-op-id="${esc(deposit.id)}">${actionLabel} <span class="op-btn-arrow" aria-hidden="true">›</span></button>
-      </div>
     </div>
     <div class="list-amount">${String(deposit.status || '').toLowerCase() === 'accepted' ? '+' : ''}${money(deposit.amount)}<small>AOA</small></div>
+    <div class="op-actions-row">
+      <button type="button" class="${actionCls}" data-op-detail="deposit" data-op-id="${esc(deposit.id)}">${actionLabel} <span class="op-btn-arrow" aria-hidden="true">›</span></button>
+    </div>
   </div>`;
 }
 
@@ -1151,11 +1175,11 @@ function withdrawalHistoryHtml(withdrawal) {
     <div class="list-icon"><svg class="ic"><use href="#i-wallet"/></svg></div>
     <div class="list-main"><strong>Levantamento · ${esc(withdrawal.cashoutReference || withdrawal.id)}</strong>
       <small>${esc(dateFmt(date))} · <span class="badge ${statusClass}">${labels[withdrawal.status] || esc(withdrawal.status)}</span></small>
-      <div class="op-actions-row">
-        <button type="button" class="op-detail-btn" data-op-detail="withdrawal" data-op-id="${esc(withdrawal.id)}">Ver detalhes <span class="op-btn-arrow" aria-hidden="true">›</span></button>
-      </div>
     </div>
     <div class="list-amount">−${money(withdrawal.amount)}<small>AOA</small></div>
+    <div class="op-actions-row">
+      <button type="button" class="op-detail-btn" data-op-detail="withdrawal" data-op-id="${esc(withdrawal.id)}">Ver detalhes <span class="op-btn-arrow" aria-hidden="true">›</span></button>
+    </div>
   </div>`;
 }
 
