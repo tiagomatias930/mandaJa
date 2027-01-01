@@ -382,6 +382,8 @@ function setAuthMode(mode) {
   if ($('#email-verification-form').elements.code) {
     $('#email-verification-form').elements.code.value = '';
   }
+  const gForm = $('#google-signup-form');
+  if (gForm) gForm.hidden = true;
   $('#forgot-password-form').hidden = true;
   $('#verify-reset-code-form').hidden = true;
   $('#reset-password-form').hidden = true;
@@ -413,6 +415,8 @@ function showEmailVerification(email) {
   state.verificationEmail = String(email || '').trim().toLowerCase();
   $('#login-form').hidden = true;
   $('#register-form').hidden = true;
+  const gForm = $('#google-signup-form');
+  if (gForm) gForm.hidden = true;
   $('#email-verification-form').hidden = false;
   $('#auth-hint').hidden = true;
   $('.tabs').hidden = true;
@@ -422,6 +426,54 @@ function showEmailVerification(email) {
   $('#verification-email-label').textContent = state.verificationEmail;
   $('#email-verification-form').elements.code.value = '';
   $('#email-verification-form').elements.code.focus();
+}
+
+function setGoogleSignupStep(step) {
+  const s1 = $('#google-step-1');
+  const s2 = $('#google-step-2');
+  const ind1 = $('[data-google-step-ind="1"]');
+  const ind2 = $('[data-google-step-ind="2"]');
+  if (s1) s1.hidden = step !== 1;
+  if (s2) s2.hidden = step !== 2;
+  if (ind1) {
+    ind1.classList.toggle('active', step === 1);
+    ind1.classList.toggle('done', step === 2);
+  }
+  if (ind2) {
+    ind2.classList.toggle('active', step === 2);
+    ind2.classList.remove('done');
+  }
+  const errorEl = $('#auth-error');
+  if (errorEl) errorEl.hidden = true;
+  $('#auth-title').textContent = step === 1 ? 'Adicione o seu telefone' : 'IBAN e Termos de uso';
+  $('#auth-description').textContent = step === 1
+    ? 'Passo 1 de 2 · Para proteger e contactar a sua conta MandaJá.'
+    : 'Passo 2 de 2 · Informe o IBAN (opcional) e aceite as políticas para concluir.';
+}
+
+function showGoogleSignup(pending) {
+  $('#app-screen').hidden = true;
+  $('#auth-screen').hidden = false;
+  $('#login-form').hidden = true;
+  $('#register-form').hidden = true;
+  $('#email-verification-form').hidden = true;
+  $('#forgot-password-form').hidden = true;
+  $('#verify-reset-code-form').hidden = true;
+  $('#reset-password-form').hidden = true;
+  $('.tabs').hidden = true;
+  $('.auth-switch-copy').hidden = true;
+  $('#auth-hint').hidden = true;
+  const gForm = $('#google-signup-form');
+  if (gForm) {
+    gForm.reset();
+    gForm.hidden = false;
+  }
+  const nameEl = $('#google-signup-name');
+  const emailEl = $('#google-signup-email');
+  if (nameEl) nameEl.textContent = pending?.name || 'Conta Google';
+  if (emailEl) emailEl.textContent = pending?.email || '';
+  setGoogleSignupStep(1);
+  gForm?.elements.phone?.focus();
 }
 
 function showAuthError(message) {
@@ -1753,6 +1805,69 @@ function bind() {
     });
   });
 
+  $('#google-step-next-btn')?.addEventListener('click', () => {
+    const gForm = $('#google-signup-form');
+    const phone = String(gForm?.elements.phone?.value || '').replace(/\s+/g, '');
+    if (!/^9\d{8}$/.test(phone)) {
+      showAuthError('O número deve ter 9 dígitos e começar por 9.');
+      gForm?.elements.phone?.focus();
+      return;
+    }
+    setGoogleSignupStep(2);
+    gForm?.elements.withdrawalIban?.focus();
+  });
+
+  $('#google-step-back-btn')?.addEventListener('click', () => {
+    setGoogleSignupStep(1);
+  });
+
+  $('#google-signup-cancel-btn')?.addEventListener('click', () => {
+    fetch('/api/auth/google/cancel', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    showAuth();
+  });
+
+  $('#google-signup-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const phone = String(form.elements.phone?.value || '').replace(/\s+/g, '');
+    const withdrawalIban = String(form.elements.withdrawalIban?.value || '').trim();
+    const acceptTerms = Boolean(form.elements.acceptTerms?.checked);
+    const submitBtn = $('#google-signup-submit-btn');
+
+    if (!/^9\d{8}$/.test(phone)) {
+      setGoogleSignupStep(1);
+      showAuthError('O número deve ter 9 dígitos e começar por 9.');
+      form.elements.phone?.focus();
+      return;
+    }
+    if (!acceptTerms) {
+      showAuthError('É necessário aceitar a Política de privacidade e os Termos de utilização para criar conta.');
+      return;
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+    $('#auth-error').hidden = true;
+    loading(true);
+    try {
+      const result = await api('/api/auth/google/complete', {
+        method: 'POST',
+        body: { phone, withdrawalIban, acceptTerms: 'true' },
+      });
+      state.token = result.accessToken || result.token;
+      localStorage.setItem(TOKEN_KEY, state.token);
+      localStorage.removeItem('mandaja_admin_token');
+      state.justRegistered = true;
+      await loadMe();
+      toast('Conta criada com Google!', 'ok');
+    } catch (error) {
+      if (error.code === 'INVALID_PHONE' || error.code === 'PHONE_TAKEN') setGoogleSignupStep(1);
+      showAuthError(error.message);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+      loading(false);
+    }
+  });
+
   $('#withdrawals-list')?.addEventListener('click', (event) => {
     const proofBtn = event.target.closest('[data-proof-id]');
     if (proofBtn) {
@@ -2351,8 +2466,19 @@ if (depositResult === 'success') {
 }
 
 const googleAuthResult = new URLSearchParams(window.location.search).get('googleAuth');
+const googleSignupFlag = new URLSearchParams(window.location.search).get('googleSignup');
 const authErrorCode = new URLSearchParams(window.location.search).get('authError');
-if (googleAuthResult === 'ok') {
+if (googleSignupFlag === '1') {
+  history.replaceState({}, '', '/application');
+  loading(true);
+  api('/api/auth/google/pending')
+    .then((data) => {
+      if (!data?.pending) throw new Error('Sessão de registo com Google expirada. Tente novamente.');
+      showGoogleSignup(data.pending);
+    })
+    .catch((err) => showAuth(err.message || 'Sessão de registo com Google expirada. Tente novamente.'))
+    .finally(() => loading(false));
+} else if (googleAuthResult === 'ok') {
   localStorage.removeItem('mandaja_admin_token');
   history.replaceState({}, '', '/application');
   loading(true);

@@ -8,6 +8,7 @@ const notifications = require('../notifications');
 const { maskIban, normalizeAngolaIban } = require('../withdrawals');
 
 const OAUTH_STATE_COOKIE = 'mandaja_oauth_state';
+const GOOGLE_SIGNUP_COOKIE = 'mandaja_google_signup';
 
 function parseCookieValue(req, name) {
   const raw = String(req?.headers?.cookie || '');
@@ -23,11 +24,11 @@ function parseCookieValue(req, name) {
   return '';
 }
 
-function oauthStateCookieHeader(value, req, maxAgeSeconds = 600) {
+function namedCookieHeader(name, value, req, maxAgeSeconds = 600) {
   const proto = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
   const isHttps = proto === 'https' || config.publicUrl.startsWith('https://');
   const parts = [
-    `${OAUTH_STATE_COOKIE}=${encodeURIComponent(value || '')}`,
+    `${name}=${encodeURIComponent(value || '')}`,
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',
@@ -35,6 +36,42 @@ function oauthStateCookieHeader(value, req, maxAgeSeconds = 600) {
   ];
   if (isHttps) parts.push('Secure');
   return parts.join('; ');
+}
+
+function oauthStateCookieHeader(value, req, maxAgeSeconds = 600) {
+  return namedCookieHeader(OAUTH_STATE_COOKIE, value, req, maxAgeSeconds);
+}
+
+function googleSignupCookieHeader(value, req, maxAgeSeconds = 20 * 60) {
+  return namedCookieHeader(GOOGLE_SIGNUP_COOKIE, value, req, maxAgeSeconds);
+}
+
+function signGoogleSignup(payload) {
+  const encoded = Buffer.from(JSON.stringify({
+    sub: payload.sub || null,
+    email: payload.email,
+    name: payload.name,
+    exp: Math.floor(Date.now() / 1000) + 20 * 60,
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', config.jwtSecret).update(`gsignup:${encoded}`).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifyGoogleSignup(value) {
+  if (typeof value !== 'string' || !value.includes('.')) return null;
+  const [encoded, sig] = value.split('.');
+  if (!encoded || !sig) return null;
+  const expected = crypto.createHmac('sha256', config.jwtSecret).update(`gsignup:${encoded}`).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (!data?.email || (data.exp && data.exp < Math.floor(Date.now() / 1000))) return null;
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 function signOAuthState(nonce) {
@@ -522,39 +559,116 @@ module.exports = function registerAuthRoutes(app) {
           changed = true;
         }
         if (changed) store.save();
-      } else {
-        if (store.state.settings.accessBlocked) return fail('access_suspended');
-        const displayName = String(profile.name || email.split('@')[0] || 'Utilizador').trim().slice(0, 80);
-        user = {
-          id: `usr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-          name: displayName,
-          email,
-          phone: '',
-          withdrawalIban: null,
-          password: hashPassword(crypto.randomBytes(24).toString('hex')),
-          role: 'user',
-          blocked: false,
-          emailVerified: true,
-          emailVerifiedAt: new Date().toISOString(),
-          authProvider: 'google',
-          googleId: profile.sub ? String(profile.sub) : null,
-          termsAcceptedAt: new Date().toISOString(),
-          termsVersion: '2026-12-16',
-          createdAt: new Date().toISOString(),
-        };
-        store.state.users.push(user);
-        store.save();
+        const token = signToken(user);
+        return redirectResult(
+          `${baseUrl}/application?googleAuth=ok`,
+          [clearState, googleSignupCookieHeader('', ctx.req, 0), sessionCookieHeader(token, ctx.req)],
+        );
       }
 
-      const token = signToken(user);
+      if (store.state.settings.accessBlocked) return fail('access_suspended');
+      const displayName = String(profile.name || email.split('@')[0] || 'Utilizador').trim().slice(0, 80);
+      const pendingToken = signGoogleSignup({
+        sub: profile.sub ? String(profile.sub) : null,
+        email,
+        name: displayName,
+      });
       return redirectResult(
-        `${baseUrl}/application?googleAuth=ok`,
-        [clearState, sessionCookieHeader(token, ctx.req)],
+        `${baseUrl}/application?googleSignup=1`,
+        [clearState, googleSignupCookieHeader(pendingToken, ctx.req, 20 * 60)],
       );
     } catch (error) {
       console.error('[google-auth] erro inesperado:', error.message);
       return fail('google_failed');
     }
+  });
+
+  app.get('/api/auth/google/pending', async (ctx) => {
+    const pending = verifyGoogleSignup(parseCookieValue(ctx.req, GOOGLE_SIGNUP_COOKIE));
+    if (!pending) {
+      throw new HttpError(404, 'Sessão de registo com Google expirada. Tente novamente.', 'GOOGLE_SIGNUP_EXPIRED');
+    }
+    return { body: { pending: { name: pending.name, email: pending.email } } };
+  });
+
+  app.post('/api/auth/google/cancel', async (ctx) => ({
+    headers: { 'Set-Cookie': googleSignupCookieHeader('', ctx.req, 0) },
+    body: { ok: true },
+  }));
+
+  app.post('/api/auth/google/complete', async (ctx) => {
+    const { body } = ctx;
+    const pending = verifyGoogleSignup(parseCookieValue(ctx.req, GOOGLE_SIGNUP_COOKIE));
+    if (!pending) {
+      throw new HttpError(401, 'A sessão de registo com Google expirou. Inicie novamente.', 'GOOGLE_SIGNUP_EXPIRED');
+    }
+
+    if (String(body.acceptTerms) !== 'true') {
+      throw new HttpError(400, 'É necessário aceitar a Política de privacidade e os Termos de utilização.', 'TERMS_REQUIRED');
+    }
+
+    const phone = String(body.phone || '').replace(/\s+/g, '');
+    const rawIban = String(body.withdrawalIban || '').trim();
+    const withdrawalIban = rawIban ? normalizeAngolaIban(rawIban) : null;
+
+    if (!/^9\d{8}$/.test(phone)) {
+      throw new HttpError(400, 'O número deve ter 9 dígitos e começar por 9.', 'INVALID_PHONE');
+    }
+    if (rawIban && !withdrawalIban) {
+      throw new HttpError(400, 'Indique um IBAN angolano válido (AO06 seguido de 21 dígitos).', 'INVALID_IBAN');
+    }
+    if (store.state.settings.accessBlocked) {
+      throw new HttpError(423, 'O acesso está temporariamente suspenso.', 'ACCESS_SUSPENDED');
+    }
+
+    const emailTaken = store.state.users.some((u) => u.email === pending.email);
+    if (emailTaken) {
+      throw new HttpError(409, 'Já existe uma conta com este email.', 'EMAIL_TAKEN');
+    }
+    const phoneTaken = store.state.users.some((u) => String(u.phone || '').replace(/\s+/g, '') === phone);
+    if (phoneTaken) {
+      throw new HttpError(409, 'Já existe uma conta com este número de telefone.', 'PHONE_TAKEN');
+    }
+    if (withdrawalIban) {
+      const ibanTaken = store.state.users.some(
+        (u) => String(u.withdrawalIban || '').replace(/\s+/g, '').toUpperCase() === withdrawalIban,
+      );
+      if (ibanTaken) {
+        throw new HttpError(409, 'Já existe uma conta com este IBAN.', 'IBAN_TAKEN');
+      }
+    }
+
+    const user = {
+      id: `usr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+      name: pending.name,
+      email: pending.email,
+      phone,
+      withdrawalIban,
+      password: hashPassword(crypto.randomBytes(24).toString('hex')),
+      role: 'user',
+      blocked: false,
+      emailVerified: true,
+      emailVerifiedAt: new Date().toISOString(),
+      authProvider: 'google',
+      googleId: pending.sub || null,
+      termsAcceptedAt: new Date().toISOString(),
+      termsVersion: '2026-12-16',
+      createdAt: new Date().toISOString(),
+    };
+    store.state.users.push(user);
+    store.save();
+
+    const token = signToken(user);
+    return {
+      status: 201,
+      headers: {
+        'Set-Cookie': [
+          googleSignupCookieHeader('', ctx.req, 0),
+          sessionCookieHeader(token, ctx.req),
+        ],
+      },
+      body: { token, accessToken: token, user: publicUser(user) },
+    };
   });
 
   app.get('/api/auth/me', async (ctx) => {
