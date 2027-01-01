@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'mandaja-v35';
+const CACHE = 'mandaja-v36';
 const SHELL = [
   '/application', '/index.html', '/styles.css', '/i18n.js', '/app.js',
   '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/logo.png', '/ekwanza-qr.png',
@@ -17,6 +17,8 @@ self.addEventListener('push', (event) => {
     badge: '/icon-192.png',
     tag: data.tag || 'mandaja-broadcast',
     renotify: true,
+    silent: false,
+    requireInteraction: false,
     vibrate: [200, 100, 200],
     timestamp: data.sentAt ? Date.parse(data.sentAt) || Date.now() : Date.now(),
     data: { url: data.url || '/application' },

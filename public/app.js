@@ -2037,6 +2037,12 @@ function bind() {
       const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlBytes(keyResponse.publicKey) });
       await api('/api/me/push-subscriptions', { method: 'POST', body: { subscription: subscription.toJSON() } });
+      registration.showNotification('MandaJá', {
+        body: 'Notificações push activadas! Receberá os avisos instantaneamente neste dispositivo.',
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        tag: 'mandaja-push-enabled',
+      }).catch(() => {});
       toast('Notificações push activadas.', 'ok');
     } catch (error) { toast(error.message, 'error'); }
   });

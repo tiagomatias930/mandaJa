@@ -1938,7 +1938,7 @@ export default function AdminApp() {
                   <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                     <button className="orc-btn-indigo" type="submit" disabled={busy}>
                       <Send size={15} />
-                      {busy ? 'A enviar…' : 'Enviar push para todos os utilizadores'}
+                      {busy ? 'A enviar…' : 'Enviar agora (instantâneo)'}
                     </button>
                   </div>
                 </form>
