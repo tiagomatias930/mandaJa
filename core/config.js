@@ -59,6 +59,11 @@ module.exports = {
     apiKey: process.env.RESEND_API_KEY || '',
     from: process.env.RESEND_FROM || 'MandaJa <poupanca@mandaja.ao>',
   },
+  google: {
+    clientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
+    clientSecret: (process.env.GOOGLE_CLIENT_SECRET || '').trim(),
+    redirectUri: (process.env.GOOGLE_REDIRECT_URI || '').trim(),
+  },
   push: {
     publicKey: process.env.VAPID_PUBLIC_KEY || '',
     privateKey: process.env.VAPID_PRIVATE_KEY || '',

@@ -1,0 +1,26 @@
+  
+  O que foi alterado
+  
+  • **core/config.js** e **.env.example**: adicionadas as variáveis GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET e GOOGLE_REDIRECT_URI (opcional).
+  • **core/routes/auth.js**:
+      • GET /api/auth/google/config: informa se o login Google está configurado.
+      • GET /api/auth/google: gera state assinado (cookie HttpOnly anti-CSRF) e redireciona para a Google.
+      • GET /api/auth/google/callback: valida o state, troca o code por token, consulta o perfil (openid email profile), verifica email_verified, faz login se a conta já existir (ou cria automaticamente com emailVerified: true e       
+      authProvider: 'google'), define o cookie mandaja_session e redireciona para /application?googleAuth=ok.
+  • app/api/[...path]/route.js file:///home/timatias/Trabalho-Extra/MandaJa/MandaJá/app/api/[...path]/route.js: adicionado suporte a respostas de redirecionamento (301/302/303/307/308) e múltiplos headers Set-Cookie (array).           
+  • **public/index.html** e **public/styles.css**: botões Continuar com Google (login) e Registar com Google (cadastro) com divisor ou, ícone oficial e suporte a modo escuro.
+  • **public/app.js**: trata o clique para /api/auth/google, o retorno ?googleAuth=ok (limpa mandaja_admin_token, faz refresh da sessão e entra na carteira) e mensagens de erro ?authError=....
+  • **public/sw.js**: cache atualizado para mandaja-v30.
+  
+  Como ativar no ambiente
+  
+  No .env (e na Vercel em produção), preenche:
+  
+    GOOGLE_CLIENT_ID=...
+    GOOGLE_CLIENT_SECRET=...
+    GOOGLE_REDIRECT_URI=https://teu-dominio/api/auth/google/callback
+  
+  E no Google Cloud Console → Credentials → OAuth 2.0 Client ID (Web application), adiciona as URIs de redirecionamento autorizadas:
+  
+  • Local: http://localhost:3000/api/auth/google/callback
+  • Produção: https://teu-dominio/api/auth/google/callback

@@ -1746,6 +1746,13 @@ function bind() {
     go('statement');
   });
   $('#ekwanza-reset-btn')?.addEventListener('click', resetDepositQrPanel);
+  document.querySelectorAll('[data-google-auth]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      loading(true);
+      window.location.href = '/api/auth/google';
+    });
+  });
+
   $('#withdrawals-list')?.addEventListener('click', (event) => {
     const proofBtn = event.target.closest('[data-proof-id]');
     if (proofBtn) {
@@ -2343,7 +2350,33 @@ if (depositResult === 'success') {
   history.replaceState({}, '', '/application');
 }
 
-resumeSession();
+const googleAuthResult = new URLSearchParams(window.location.search).get('googleAuth');
+const authErrorCode = new URLSearchParams(window.location.search).get('authError');
+if (googleAuthResult === 'ok') {
+  localStorage.removeItem('mandaja_admin_token');
+  history.replaceState({}, '', '/application');
+  loading(true);
+  refreshSessionToken()
+    .then(() => loadMe())
+    .then(() => toast('Sessão iniciada com Google!', 'ok'))
+    .catch((err) => showAuth(err.message || 'Não foi possível concluir o login com Google.'))
+    .finally(() => loading(false));
+} else {
+  if (authErrorCode) {
+    const errorMessages = {
+      google_not_configured: 'Login com Google ainda não está configurado no servidor.',
+      google_cancelled: 'Início de sessão com Google cancelado.',
+      google_invalid_state: 'Sessão de segurança expirada. Tente novamente.',
+      google_token_failed: 'Não foi possível validar o acesso com a Google.',
+      google_email_unverified: 'A sua conta Google não tem o e-mail verificado.',
+      account_blocked: 'A sua conta foi bloqueada. Contacte o administrador.',
+      access_suspended: 'O acesso está temporariamente suspenso.',
+    };
+    history.replaceState({}, '', '/application');
+    showAuth(errorMessages[authErrorCode] || 'Erro ao iniciar sessão com Google. Tente novamente.');
+  }
+  resumeSession();
+}
 if (depositResult === 'success' || depositResult === 'failure') {
   setTimeout(() => {
     api('/api/me/deposits/sync', { method: 'POST' })

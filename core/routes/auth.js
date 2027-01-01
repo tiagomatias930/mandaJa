@@ -7,6 +7,63 @@ const { hashPassword, verifyPassword, signToken, sessionCookieHeader, HttpError,
 const notifications = require('../notifications');
 const { maskIban, normalizeAngolaIban } = require('../withdrawals');
 
+const OAUTH_STATE_COOKIE = 'mandaja_oauth_state';
+
+function parseCookieValue(req, name) {
+  const raw = String(req?.headers?.cookie || '');
+  if (!raw) return '';
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    if (part.slice(0, idx).trim() === name) {
+      const val = part.slice(idx + 1).trim();
+      try { return decodeURIComponent(val); } catch { return val; }
+    }
+  }
+  return '';
+}
+
+function oauthStateCookieHeader(value, req, maxAgeSeconds = 600) {
+  const proto = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  const isHttps = proto === 'https' || config.publicUrl.startsWith('https://');
+  const parts = [
+    `${OAUTH_STATE_COOKIE}=${encodeURIComponent(value || '')}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}`,
+  ];
+  if (isHttps) parts.push('Secure');
+  return parts.join('; ');
+}
+
+function signOAuthState(nonce) {
+  const sig = crypto.createHmac('sha256', config.jwtSecret).update(`google:${nonce}`).digest('base64url');
+  return `${nonce}.${sig}`;
+}
+
+function verifyOAuthState(value) {
+  if (typeof value !== 'string' || !value.includes('.')) return false;
+  const [nonce, sig] = value.split('.');
+  if (!nonce || !sig) return false;
+  const expected = crypto.createHmac('sha256', config.jwtSecret).update(`google:${nonce}`).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function googleRedirectUri(req) {
+  if (config.google.redirectUri) return config.google.redirectUri;
+  return `${config.resolvePublicUrl(req)}/api/auth/google/callback`;
+}
+
+function redirectResult(location, extraCookies = []) {
+  const headers = { Location: location };
+  if (extraCookies.length === 1) headers['Set-Cookie'] = extraCookies[0];
+  else if (extraCookies.length > 1) headers['Set-Cookie'] = extraCookies;
+  return { status: 302, headers, body: null };
+}
+
 function publicUser(user) {
   return {
     id: user.id,
@@ -382,6 +439,123 @@ module.exports = function registerAuthRoutes(app) {
     headers: { 'Set-Cookie': sessionCookieHeader('', ctx.req, 0) },
     body: { ok: true },
   }));
+
+  app.get('/api/auth/google/config', async () => ({
+    body: { enabled: Boolean(config.google.clientId && config.google.clientSecret) },
+  }));
+
+  app.get('/api/auth/google', async (ctx) => {
+    const baseUrl = config.resolvePublicUrl(ctx.req);
+    if (!config.google.clientId || !config.google.clientSecret) {
+      return redirectResult(`${baseUrl}/application?authError=google_not_configured`);
+    }
+    const nonce = crypto.randomBytes(24).toString('base64url');
+    const state = signOAuthState(nonce);
+    const params = new URLSearchParams({
+      client_id: config.google.clientId,
+      redirect_uri: googleRedirectUri(ctx.req),
+      response_type: 'code',
+      scope: 'openid email profile',
+      state,
+      prompt: 'select_account',
+    });
+    return redirectResult(
+      `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
+      [oauthStateCookieHeader(state, ctx.req, 600)],
+    );
+  });
+
+  app.get('/api/auth/google/callback', async (ctx) => {
+    const baseUrl = config.resolvePublicUrl(ctx.req);
+    const clearState = oauthStateCookieHeader('', ctx.req, 0);
+    const fail = (code) => redirectResult(`${baseUrl}/application?authError=${encodeURIComponent(code)}`, [clearState]);
+
+    if (!config.google.clientId || !config.google.clientSecret) return fail('google_not_configured');
+
+    const query = ctx.query || {};
+    const oauthError = query.error || '';
+    if (oauthError) return fail('google_cancelled');
+
+    const code = query.code || '';
+    const state = query.state || '';
+    const cookieState = parseCookieValue(ctx.req, OAUTH_STATE_COOKIE);
+    if (!code || !state || !cookieState || state !== cookieState || !verifyOAuthState(state)) {
+      return fail('google_invalid_state');
+    }
+
+    try {
+      const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code,
+          client_id: config.google.clientId,
+          client_secret: config.google.clientSecret,
+          redirect_uri: googleRedirectUri(ctx.req),
+          grant_type: 'authorization_code',
+        }).toString(),
+      });
+      const tokenData = await tokenRes.json().catch(() => ({}));
+      if (!tokenRes.ok || !tokenData.access_token) {
+        console.error('[google-auth] falha ao trocar código:', tokenRes.status, tokenData.error || '');
+        return fail('google_token_failed');
+      }
+
+      const profileRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      });
+      const profile = await profileRes.json().catch(() => ({}));
+      const email = String(profile.email || '').trim().toLowerCase();
+      if (!profileRes.ok || !validEmail(email) || profile.email_verified === false) {
+        return fail('google_email_unverified');
+      }
+
+      let user = store.state.users.find((u) => u.email === email);
+      if (user) {
+        if (user.blocked) return fail('account_blocked');
+        if (user.role !== 'admin' && store.state.settings.accessBlocked) return fail('access_suspended');
+        let changed = false;
+        if (!user.googleId && profile.sub) { user.googleId = String(profile.sub); changed = true; }
+        if (user.emailVerified === false) {
+          user.emailVerified = true;
+          user.emailVerifiedAt = new Date().toISOString();
+          changed = true;
+        }
+        if (changed) store.save();
+      } else {
+        if (store.state.settings.accessBlocked) return fail('access_suspended');
+        const displayName = String(profile.name || email.split('@')[0] || 'Utilizador').trim().slice(0, 80);
+        user = {
+          id: `usr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+          name: displayName,
+          email,
+          phone: '',
+          withdrawalIban: null,
+          password: hashPassword(crypto.randomBytes(24).toString('hex')),
+          role: 'user',
+          blocked: false,
+          emailVerified: true,
+          emailVerifiedAt: new Date().toISOString(),
+          authProvider: 'google',
+          googleId: profile.sub ? String(profile.sub) : null,
+          termsAcceptedAt: new Date().toISOString(),
+          termsVersion: '2026-12-16',
+          createdAt: new Date().toISOString(),
+        };
+        store.state.users.push(user);
+        store.save();
+      }
+
+      const token = signToken(user);
+      return redirectResult(
+        `${baseUrl}/application?googleAuth=ok`,
+        [clearState, sessionCookieHeader(token, ctx.req)],
+      );
+    } catch (error) {
+      console.error('[google-auth] erro inesperado:', error.message);
+      return fail('google_failed');
+    }
+  });
 
   app.get('/api/auth/me', async (ctx) => {
     requireUser(ctx);

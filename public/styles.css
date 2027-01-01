@@ -169,6 +169,14 @@ button:disabled { cursor: not-allowed; }
 :root[data-theme="dark"] #logout-btn { background: #3a1d26; color: #ff96a8; border-color: #5c2a38; }
 :root[data-theme="dark"] #logout-btn:hover { background: #4a2330; border-color: #743446; }
 .btn.wide { width: 100%; margin-top: 18px; }
+.auth-divider { display: flex; align-items: center; gap: 10px; margin: 4px 0; color: var(--muted); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.btn-google { width: 100%; min-height: 48px; border-radius: 12px; border: 1.5px solid #dbe2ee; background: #fff; color: #1f2937; font: inherit; font-size: 13.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; box-shadow: 0 3px 10px rgba(15,23,42,.05); transition: background .15s ease, border-color .15s ease, box-shadow .15s ease, transform .1s ease; }
+.btn-google svg { width: 19px; height: 19px; flex-shrink: 0; }
+.btn-google:hover { background: #f8fafc; border-color: #c5d0e3; box-shadow: 0 6px 14px rgba(15,23,42,.08); }
+.btn-google:active { transform: scale(.985); }
+:root[data-theme="dark"] .btn-google { background: #162038; border-color: #2c3d62; color: #eef2ff; }
+:root[data-theme="dark"] .btn-google:hover { background: #1d2a49; border-color: #3a507e; }
 
 /* ---------------- Estrutura da app ---------------- */
 #app-screen { max-width: 500px; margin: 0 auto; min-height: 100vh; background: var(--bg); box-shadow: 0 0 60px rgba(30,60,120,.08); position: relative; padding-bottom: 92px; }

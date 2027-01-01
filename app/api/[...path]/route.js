@@ -42,8 +42,18 @@ async function handle(request) {
   });
   if (result.headers) {
     for (const [key, value] of Object.entries(result.headers)) {
-      if (value !== undefined) headers.set(key, String(value));
+      if (value === undefined) continue;
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          if (item !== undefined) headers.append(key, String(item));
+        }
+      } else {
+        headers.set(key, String(value));
+      }
     }
+  }
+  if ([301, 302, 303, 307, 308].includes(result.status)) {
+    return new Response(null, { status: result.status, headers });
   }
   return Response.json(result.body, {
     status: result.status,
